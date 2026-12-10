@@ -281,10 +281,9 @@ Tests on both versions (`npm run test:slop`): **AI slop 3/9 pass, engineered 9/9
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Anthropic) | Reviewing the code against the case study, fixing the availability-based conflict checking, adding tests, the seed script, the holiday API, the printable schedule, the architecture and compare pages, this README, and generating the one-prompt AI slop version in `ai-slop/` |
-| _TODO_ | _Add any other tools the group used_ |
+| Claude Code (Anthropic) | Reviewing the code against the case study, fixing the availability-based conflict checking, adding tests, the seed script, the holiday API, the printable schedule, the login and dashboard redesign, the architecture and compare pages, the Render deployment, this README, and generating the one-prompt AI slop version in `ai-slop/` |
 
-Every member reviewed the generated code and can explain it.
+Claude Code was the only AI tool the group used. Every member reviewed the generated code and can explain it.
 
 ## 16. Contributors
 
