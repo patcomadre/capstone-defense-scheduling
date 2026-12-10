@@ -224,7 +224,9 @@ Run `npm test` (Node.js built-in test runner). The latest output is saved in [do
 
 Comparison with the AI slop version: `npm run test:slop` (slop passes 3/9, engineered passes 9/9).
 
-Screenshot: _TODO: screenshot of `npm test` in your terminal, saved as `docs/screenshots/npm-test.png`._
+Screenshot of the full run: 47 tests in 11 suites, all passing. The `--test-reporter=spec` flag only prints one line per test instead of TAP; it runs the same `node --test`.
+
+![npm test: 47 tests, 47 pass, 0 fail](docs/screenshots/npm-test.png)
 
 ## 13. Deployment
 
