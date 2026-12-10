@@ -1944,14 +1944,14 @@ async function printableSchedule(content) {
         <div class="print-sheet">
           <p class="text-xs tracking-widest text-slate-500 font-bold">CAPSTONE DEFENSE SCHEDULE</p>
           <h2 class="text-2xl font-bold text-slate-900 mt-1">${esc(name)}</h2>
-          <p class="text-sm text-slate-500 mb-4">Published schedules only · printed ${new Date().toLocaleDateString()}</p>
+          <p class="text-sm text-slate-500 mb-4">Published schedules only · printed ${fmtDay(todayKey())}</p>
           ${defenses.length ? `
             <table>
               <thead><tr><th>Date</th><th>Time</th><th>Group / Project</th><th>Room</th><th>Panel</th></tr></thead>
               <tbody>${defenses.map(d => `
                 <tr>
-                  <td>${esc(d.defense_date)}</td>
-                  <td>${esc(d.start_time.slice(0, 5))}–${esc(d.end_time.slice(0, 5))}</td>
+                  <td class="nowrap">${fmtDay(String(d.defense_date).slice(0, 10))}</td>
+                  <td class="nowrap">${fmtTime(d.start_time)} – ${fmtTime(d.end_time)}</td>
                   <td><b>${esc(d.group_name)}</b><div class="text-slate-500">${esc(d.project_title)}</div></td>
                   <td>${esc(d.room_name)}</td>
                   <td>${(d.panelists || []).map(p => esc(p.name)).join(', ')}</td>
