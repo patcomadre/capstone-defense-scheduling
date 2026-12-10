@@ -1,0 +1,30 @@
+# Render blueprint: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: capstone-defense-scheduling
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    # seed creates the tables and sample data on the first start, then skips (it never wipes data)
+    startCommand: npm run seed ; npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: PANEL_SIZE
+        value: "3"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: capstone-defense-db
+          property: connectionString
+
+databases:
+  - name: capstone-defense-db
+    plan: free
+    databaseName: capstone_defense

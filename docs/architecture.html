@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Architecture · Capstone Defense Scheduling System</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --ink: #172033; --muted: #5b6477; --line: #dde2ec;
+    --live: #15803d; --live-bg: #dcfce7;
+    --inactive: #92400e; --inactive-bg: #fef3c7;
+    --sim: #6d28d9; --sim-bg: #ede9fe;
+    --planned: #475569; --planned-bg: #e2e8f0;
+    --accent: #4338ca;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420; --card: #171e2d; --ink: #e6e9f2; --muted: #9aa3b8; --line: #2a3347;
+      --live: #86efac; --live-bg: #14532d;
+      --inactive: #fcd34d; --inactive-bg: #4a3410;
+      --sim: #c4b5fd; --sim-bg: #3b2a6b;
+      --planned: #cbd5e1; --planned-bg: #334155;
+      --accent: #a5b4fc;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; margin: 4px 0 8px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; }
+  .eyebrow { font-size: 12px; letter-spacing: .14em; font-weight: 700; color: var(--accent); }
+  .muted { color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .live { color: var(--live); background: var(--live-bg); }
+  .inactive { color: var(--inactive); background: var(--inactive-bg); }
+  .sim { color: var(--sim); background: var(--sim-bg); }
+  .planned { color: var(--planned); background: var(--planned-bg); }
+  .layer { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .layer-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .layer-title b { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .box .tag { margin-bottom: 6px; }
+  .box p { font-size: 13px; color: var(--muted); margin: 0; }
+  .box code { font-size: 12px; }
+  .connector { text-align: center; color: var(--muted); font-size: 13px; padding: 6px 0; }
+  .connector::before { content: "↓ "; font-weight: 700; color: var(--accent); }
+  .pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; position: relative; }
+  .step small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  ol.flow { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 16px 40px; margin: 0; }
+  ol.flow li { margin: 6px 0; }
+  .flows { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: color-mix(in srgb, var(--line) 50%, transparent); padding: 1px 5px; border-radius: 5px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  a { color: var(--accent); }
+  @media (max-width: 560px) { main { padding: 20px 14px 48px; } h1 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">ELEC3 CASE STUDY CS-05 · SYSTEM ARCHITECTURE</p>
+    <h1>Capstone Defense Scheduling System</h1>
+    <p>A web system where the capstone coordinator schedules defenses without double-booking anyone.
+      Panelists submit the time windows when they are free (outside their classes); when the coordinator
+      creates a defense, the server picks three panelists whose availability covers the whole slot and who
+      have no other defense at that time, checks the room, and refuses Philippine public holidays from the
+      Nager.Date API. Drafts become visible to students and panelists once published, and each panelist
+      can print the schedule or download it as a calendar (.ics) file.</p>
+    <div class="legend" aria-label="Status legend">
+      <span class="tag live">Live · built and running</span>
+      <span class="tag inactive">Inactive · set up, not switched on</span>
+      <span class="tag sim">Simulated · mocked or test-only</span>
+      <span class="tag planned">Planned · not built yet</span>
+    </div>
+  </header>
+
+  <h2>Layered architecture</h2>
+
+  <section class="layer" aria-label="Users">
+    <div class="layer-title"><b>Users</b></div>
+    <div class="grid">
+      <div class="box"><span class="tag live">Live</span><h3>Coordinator / Admin</h3><p>Manages rooms, groups and availability, creates and publishes defenses, prints panelist schedules.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>Panelist</h3><p>Submits availability windows, sees published defenses, prints or downloads them (.ics).</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>Student group</h3><p>Signs up and sees published defense schedules only.</p></div>
+    </div>
+  </section>
+  <div class="connector">HTTPS · browser loads HTML/CSS/JS</div>
+
+  <section class="layer" aria-label="Hosting and delivery">
+    <div class="layer-title"><b>Hosting and delivery</b></div>
+    <div class="grid">
+      <div class="box"><span class="tag planned">Planned</span><h3>Render web service</h3><p>Runs <code>npm start</code>; environment variables from <code>.env.example</code>. Free tier sleeps after 15 min.</p></div>
+      <div class="box"><span class="tag planned">Planned</span><h3>Hosted PostgreSQL</h3><p>Render PostgreSQL or Neon free tier, seeded with <code>npm run seed</code>.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>Local development</h3><p><code>npm run dev</code> on <code>http://localhost:3000</code> with a local PostgreSQL.</p></div>
+    </div>
+  </section>
+  <div class="connector">fetch() · JSON over HTTPS · Bearer JWT</div>
+
+  <section class="layer" aria-label="Frontend">
+    <div class="layer-title"><b>Frontend</b> <span class="muted">public/</span></div>
+    <div class="grid">
+      <div class="box"><span class="tag live">Live</span><h3>Single-page app</h3><p><code>index.html</code> + <code>js/app.js</code>: login, sign-up, dashboard, schedules, groups, rooms, availability.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>Printable schedule</h3><p>Per-panelist page with print stylesheet and .ics download.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>Tailwind CSS (CDN) + style.css</h3><p>Layout, badges, focus states, phone layout and print rules.</p></div>
+    </div>
+  </section>
+  <div class="connector">REST endpoints under /api</div>
+
+  <section class="layer" aria-label="Backend">
+    <div class="layer-title"><b>Backend</b> <span class="muted">Node.js 22 · Express 4 · src/</span></div>
+    <div class="grid">
+      <div class="box"><span class="tag live">Live</span><h3>Middleware</h3><p><code>helmet</code>, <code>cors</code>, <code>express.json()</code>, request logger (EventEmitter → <code>logs/app.log</code>), JWT <code>authenticate</code>, role <code>authorize</code>, <code>validate</code>, error handler.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>Routes</h3><p><code>auth.routes.js</code> (register, login) and <code>api.routes.js</code> (rooms, groups, panelists, availability, defenses, holidays, my-schedule).</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>scheduling.service.js</h3><p>Transactions for create/update/delete; availability, room, group and holiday checks; panel selection.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>holidays.service.js · ics.service.js</h3><p>Nager.Date client with timeout and 24 h cache; iCalendar file builder.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>utils/conflicts.js · errors.js</h3><p>Pure time/overlap/coverage helpers and <code>AppError</code> → status codes.</p></div>
+    </div>
+  </section>
+  <div class="connector">SQL queries with node-postgres (pg) · parameterised</div>
+
+  <section class="layer" aria-label="Data">
+    <div class="layer-title"><b>Data</b> <span class="muted">PostgreSQL · database/schema.sql</span></div>
+    <div class="grid">
+      <div class="box"><span class="tag live">Live</span><h3>users</h3><p>admin, coordinator, panelist, student; bcrypt password hashes.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>panelist_availability</h3><p>Date + start/end windows per panelist.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>defenses · defense_panelists</h3><p>Slot, room, group, status (draft/published/completed/cancelled) and the panel.</p></div>
+      <div class="box"><span class="tag live">Live</span><h3>rooms · student_groups</h3><p>Rooms with capacity; groups with project title, adviser and members.</p></div>
+    </div>
+  </section>
+  <div class="connector">HTTPS · fetch with AbortSignal.timeout(5000)</div>
+
+  <section class="layer" aria-label="External APIs">
+    <div class="layer-title"><b>External APIs</b></div>
+    <div class="grid">
+      <div class="box"><span class="tag live">Live</span><h3>Nager.Date</h3><p>Philippine public holidays; no key. Used to block holiday defenses and on the dashboard.</p></div>
+      <div class="box"><span class="tag planned">Planned</span><h3>Email API (Resend / Brevo)</h3><p>Notify panelists and groups when a schedule is published.</p></div>
+      <div class="box"><span class="tag sim">Simulated</span><h3>Mocked in tests</h3><p><code>mock.method(globalThis, 'fetch')</code> so tests never need the internet.</p></div>
+      <div class="box"><span class="tag planned">Not needed</span><h3>Payments</h3><p>The system does not collect money.</p></div>
+    </div>
+  </section>
+
+  <h2>Build and deployment pipeline</h2>
+  <div class="pipeline">
+    <div class="step"><span class="tag live">Live</span><h3>1 · Local development</h3><small><code>npm run dev</code>, <code>npm test</code> (47 tests), <code>npm run seed</code></small></div>
+    <div class="step"><span class="tag planned">Planned</span><h3>2 · GitHub</h3><small>Feature branches → pull requests reviewed by a teammate → <code>main</code></small></div>
+    <div class="step"><span class="tag planned">Planned</span><h3>3 · Render build</h3><small>Auto-deploy from <code>main</code>; start command <code>npm start</code> (prestart runs <code>npm install</code>)</small></div>
+    <div class="step"><span class="tag planned">Planned</span><h3>4 · Live URL</h3><small>Add to README, repository About box and the sign-up sheet</small></div>
+  </div>
+
+  <h2>Key runtime flows</h2>
+  <div class="flows">
+    <section>
+      <h3>A. Coordinator creates a defense</h3>
+      <ol class="flow">
+        <li>The coordinator fills in group, room, date and time; <code>app.js</code> calls <code>GET /api/panelist-suggestions</code> to preview who is free.</li>
+        <li>On save the browser sends <code>POST /api/defenses</code> with the JWT.</li>
+        <li><code>authenticate</code> → <code>authorize('admin','coordinator')</code> → express-validator rules → <code>validate</code> (400 on bad input).</li>
+        <li><code>createDefense()</code> checks the time range, then <code>findHoliday()</code> asks Nager.Date (cached). A holiday → 409.</li>
+        <li>In one transaction: <code>checkGroup()</code>, <code>checkRoom()</code> (409 if booked), <code>findEligiblePanelists()</code> (availability covers the slot and no overlapping defense).</li>
+        <li><code>pickPanelists()</code> chooses the 3 least-busy panelists (409 if fewer than 3), then inserts the defense and its panel and commits.</li>
+        <li>The API answers 201 with the panel names; the coordinator later presses <b>Publish</b> (<code>PATCH /api/defenses/:id/publish</code>).</li>
+      </ol>
+    </section>
+    <section>
+      <h3>B. Panelist submits availability and prints the schedule</h3>
+      <ol class="flow">
+        <li>The panelist signs in (<code>POST /api/auth/login</code>, bcrypt compare, JWT issued).</li>
+        <li>On <b>Availability</b> they send <code>POST /api/availability</code>; the server validates HH:MM times and rejects windows that overlap one already saved (409).</li>
+        <li>The window is stored in <code>panelist_availability</code>; only from now on can the scheduler assign them in that window.</li>
+        <li>On <b>Printable schedule</b>, <code>GET /api/my-schedule</code> returns their published defenses; <b>Print</b> uses the print stylesheet.</li>
+        <li><b>Add to calendar</b> calls <code>GET /api/my-schedule.ics</code>; <code>buildIcs()</code> returns a text/calendar file with a stable UID per defense.</li>
+      </ol>
+    </section>
+    <section>
+      <h3>C. The holiday API is down</h3>
+      <ol class="flow">
+        <li><code>getPhHolidays()</code> times out after 5 s or gets a non-200 response; the <code>.catch()</code> turns it into a friendly error.</li>
+        <li><code>GET /api/holidays</code> answers 503 with <code>{ "error": "Holiday service is unavailable…" }</code>; the dashboard shows a notice instead of crashing.</li>
+        <li><code>findHoliday()</code> resolves to <code>{ unavailable: true }</code>, so defenses can still be created, and the response carries a <code>warning</code>.</li>
+      </ol>
+    </section>
+  </div>
+
+  <h2>Legend and what is not built yet</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Status</th><th>Meaning</th><th>Items</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag live">Live</span></td><td>Built, tested and running</td><td>All backend, frontend, database and Nager.Date parts above</td></tr>
+        <tr><td><span class="tag inactive">Inactive</span></td><td>Set up but switched off</td><td>None at the moment</td></tr>
+        <tr><td><span class="tag sim">Simulated</span></td><td>Mocked or test-only</td><td>External fetch and database in <code>test/api.test.js</code></td></tr>
+        <tr><td><span class="tag planned">Planned</span></td><td>Not built yet</td><td>Render deployment and hosted database, email notices on publish, database exclusion constraints for heavy concurrent use, password reset</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="margin-top:14px">Update the Planned tags once the system is deployed. Source: <code>docs/architecture.html</code>, served by the app at <code>/architecture</code>. Before/after comparison: <a href="/compare.html">/compare.html</a>.</p>
+</main>
+</body>
+</html>

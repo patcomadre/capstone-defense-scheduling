@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI slop vs. engineered · Capstone Defense Scheduling System</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#172033; --muted:#5b6477; --line:#dde2ec; --bad:#b91c1c; --bad-bg:#fee2e2; --good:#15803d; --good-bg:#dcfce7; --accent:#4338ca; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1420; --card:#171e2d; --ink:#e6e9f2; --muted:#9aa3b8; --line:#2a3347; --bad:#fca5a5; --bad-bg:#4c1414; --good:#86efac; --good-bg:#14532d; --accent:#a5b4fc; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1100px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:28px; margin:4px 0 8px; } h2 { font-size:20px; margin:40px 0 12px; }
+  .eyebrow { font-size:12px; letter-spacing:.14em; font-weight:700; color:var(--accent); }
+  .muted { color:var(--muted); }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .pair.phone { grid-template-columns:repeat(2, minmax(0, 300px)); justify-content:start; }
+  figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  figure img { width:100%; height:auto; display:block; border-radius:8px; border:1px solid var(--line); }
+  figcaption { font-size:13px; margin-top:8px; color:var(--muted); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; margin-bottom:8px; }
+  .bad { color:var(--bad); background:var(--bad-bg); } .good { color:var(--good); background:var(--good-bg); }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); font-size:14px; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .table-wrap { overflow-x:auto; border-radius:12px; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; overflow-x:auto; font-size:13px; margin:0; }
+  a { color:var(--accent); }
+  @media (max-width:720px) { .pair, .pair.phone { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">ELEC3 SECTION 8 · AI SLOP VS. ENGINEERED</p>
+  <h1>Before and after</h1>
+  <p class="muted">"Before" is AI output from one short prompt, accepted without review. It is kept in <code>ai-slop/</code> and never deployed.
+    "After" is the reviewed and tested system. <a href="/">Back to the app</a> · <a href="/architecture">Architecture</a></p>
+
+  <h2>Main screen · desktop</h2>
+  <div class="pair">
+    <figure><span class="tag bad">Before · AI slop</span><img src="/compare/slop-dashboard-desktop.jpg" alt="AI slop dashboard: purple gradient hero, made-up statistics and a Get Started button that does nothing"><figcaption>Made-up numbers (1,234 defenses, 98% satisfaction), a button that does nothing, low-contrast grey text on purple, no real data.</figcaption></figure>
+    <figure><span class="tag good">After · engineered</span><img src="/compare/after-dashboard-desktop.jpg" alt="Engineered overview with real counts, upcoming defenses, a calendar with PH holidays, quick actions and defense status"><figcaption>Every number comes from PostgreSQL. The calendar marks defense days and PH holidays from the Nager.Date API, Quick Actions open real forms, and the menu changes by role.</figcaption></figure>
+  </div>
+
+  <h2>Main screen · phone</h2>
+  <div class="pair phone">
+    <figure><span class="tag bad">Before</span><img src="/compare/slop-dashboard-phone.jpg" alt="AI slop dashboard on a phone: fixed 1200px width overflows and text is tiny"><figcaption>Fixed 1200 px layout overflows; text shrinks until it cannot be read.</figcaption></figure>
+    <figure><span class="tag good">After</span><img src="/compare/after-dashboard-phone.jpg" alt="Engineered overview on a phone with a slide-out menu and stacked cards"><figcaption>The menu slides out from the left, cards stack in two columns, and tables scroll sideways.</figcaption></figure>
+  </div>
+
+  <h2>Sign-in screen · after</h2>
+  <div class="pair" style="grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);align-items:start">
+    <figure><span class="tag good">Desktop</span><img src="/compare/after-login-desktop.jpg" alt="Sign-in page with a vector illustration on the left and the sign-in card on the right"><figcaption>All SVG and CSS, so it stays sharp at any zoom. Fits one screen at 100% zoom; Remember me, show password and sign-up work.</figcaption></figure>
+    <figure><span class="tag good">Phone</span><img src="/compare/after-login-phone.jpg" alt="Sign-in page on a phone with the card below the title"><figcaption>On a phone the illustration is dropped and the card sits under the title.</figcaption></figure>
+  </div>
+
+  <h2>Feature · scheduling a defense</h2>
+  <div class="pair">
+    <figure><span class="tag bad">Before · ai-slop/scheduler.js</span>
+<pre>export function isCoveredByAvailability(slot, availability) {
+  // check availability
+  return true;
+}
+
+export function pickPanelists(panelists, size = 3) {
+  // pick panelists
+  return panelists.slice(0, size).map(p =&gt; p.id);
+}</pre>
+      <figcaption>Every panelist counts as free, even during class, and the same three people get every defense. Errors come back as <code>{ success: false }</code> with status 200.</figcaption></figure>
+    <figure><span class="tag good">After · src/services/scheduling.service.js</span><img src="/compare/after-create-defense-conflict.jpg" alt="Create defense form refusing a slot where no panelist has submitted availability"><figcaption>Only panelists whose availability covers the slot and who are not at another defense can be picked. The least busy go first. Room, group and holiday conflicts return 409 with a clear message.</figcaption></figure>
+  </div>
+
+  <h2>Proof with tests · <code>npm run test:slop</code></h2>
+  <p class="muted">The same business-logic checks run against both versions.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Check</th><th>AI slop</th><th>Engineered</th></tr></thead>
+    <tbody>
+      <tr><td>Overlapping slots are a clash</td><td><span class="tag good">pass</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>Back-to-back slots are not a clash</td><td><span class="tag bad">FAIL</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>9:00–9:30 vs 10:00–11:00 is not a clash</td><td><span class="tag good">pass</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>Panelist with a class (no availability) is rejected</td><td><span class="tag bad">FAIL</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>Availability ending too early is rejected</td><td><span class="tag bad">FAIL</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>Availability covering the slot is accepted</td><td><span class="tag good">pass</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>Least-busy panelists are picked first</td><td><span class="tag bad">FAIL</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>Too few panelists is an error</td><td><span class="tag bad">FAIL</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><td>End time before start time is rejected</td><td><span class="tag bad">FAIL</span></td><td><span class="tag good">pass</span></td></tr>
+      <tr><th>Total</th><th>3 / 9</th><th>9 / 9 (and 47 / 47 in <code>npm test</code>)</th></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Comparison table</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Aspect</th><th>AI slop</th><th>Engineered</th></tr></thead>
+    <tbody>
+      <tr><td>Code structure</td><td>One server file, in-memory arrays</td><td>Routes → services → utils; middleware split by job; PostgreSQL</td></tr>
+      <tr><td>Readability</td><td>Comments repeat the function name; logic is stubbed out</td><td>Small named functions; comments explain why</td></tr>
+      <tr><td>Validation</td><td>None; end before start is accepted</td><td>express-validator on every POST/PUT plus client-side checks</td></tr>
+      <tr><td>Error handling</td><td><code>{ success: false }</code> with status 200</td><td><code>AppError</code> plus one JSON error handler; 400/401/403/404/409/503</td></tr>
+      <tr><td>Security</td><td>Hard-coded JWT secret; any email logs in</td><td>bcrypt, JWT from <code>.env</code>, role checks, helmet, parameterised SQL</td></tr>
+      <tr><td>Accessibility</td><td>Low-contrast text, emoji-only icons</td><td>Labelled fields, <code>role="alert"</code> errors, visible focus outlines</td></tr>
+      <tr><td>Responsiveness</td><td>Fixed 1200 px width</td><td>Collapsing sidebar, stacked cards, scrolling tables</td></tr>
+      <tr><td>Performance</td><td>Fine only because nothing is saved</td><td>Holiday cache, indexed queries, non-blocking log writes</td></tr>
+      <tr><td>Tests</td><td>None</td><td>47 <code>node:test</code> tests; external API mocked</td></tr>
+      <tr><td>Documentation</td><td>None</td><td>README with 16 sections plus an architecture page</td></tr>
+    </tbody>
+  </table></div>
+</main>
+</body>
+</html>
