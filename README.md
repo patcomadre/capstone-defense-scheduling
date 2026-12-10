@@ -288,6 +288,6 @@ Every member reviewed the generated code and can explain it.
 
 | Name | GitHub username | Role |
 |---|---|---|
-| _TODO_ | _TODO_ | _e.g. Backend and scheduling logic_ |
-| _TODO_ | _TODO_ | _e.g. Frontend and UI/UX_ |
-| _TODO_ | _TODO_ | _e.g. Tests, deployment and documentation_ |
+| John Patrick Comadre | [@patcomadre](https://github.com/patcomadre) | _TODO: role_ |
+| Rizalyn Cantong | [@rizalyncantong5-cloud](https://github.com/rizalyncantong5-cloud) | _TODO: role_ |
+| Maricar Vinluan | [@maricarvinluan](https://github.com/maricarvinluan) | _TODO: role_ |
