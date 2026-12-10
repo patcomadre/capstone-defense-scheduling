@@ -2,7 +2,7 @@
 
 Schedules capstone defenses without booking panelists who are in class or at another defense.
 
-**Live URL:** _TODO: add the Render URL after deploying_ · **Architecture:** `/architecture` ([docs/architecture.html](docs/architecture.html)) · **Before/after:** `/compare.html`
+**Live URL:** https://capstone-defense-scheduling.onrender.com · **Architecture:** `/architecture` ([docs/architecture.html](docs/architecture.html)) · **Before/after:** `/compare.html`
 
 ELEC3 Case Study CS-05 · BSIT IV · Pangasinan State University · SY 2026-2027
 
@@ -230,15 +230,26 @@ Screenshot: _TODO: screenshot of `npm test` in your terminal, saved as `docs/scr
 
 Platform: **Render** (free web service + free PostgreSQL), described in [render.yaml](render.yaml).
 
-_TODO: add the live URL after deploying._
+**Live URL:** https://capstone-defense-scheduling.onrender.com (health check: [/api/health](https://capstone-defense-scheduling.onrender.com/api/health))
+
+Sample logins on the live site (seeded test accounts, not real people):
+
+| Role | Email | Password |
+|---|---|---|
+| Coordinator | `ferdie.quiambao.coordinator1@defense.test` | `Coord12345!` |
+| Panelist | `maricel.tolentino.panelist2@defense.test` | `Panel12345!` |
+| Student | `rodel.hernandez.student1@defense.test` | `Student12345!` |
 
 1. Push the repository to GitHub.
-2. On Render choose **New → Blueprint** and pick the repository. `render.yaml` creates the web service (start command `npm start`, health check `/api/health`) and the free PostgreSQL database, and it generates `JWT_SECRET`.
+2. On Render choose **New → Blueprint** and paste the public repository URL. `render.yaml` creates the web service (health check `/api/health`) and the free PostgreSQL database, and it generates `JWT_SECRET`. The start command `npm run seed ; npm start` creates the tables and sample data on the first start and skips seeding after that, so no database password ever has to leave Render.
 3. Alternatively, create the Web Service by hand with start command `npm start` and add every variable from section 10 with `NODE_ENV=production`.
-4. From your PC, run `npm run db:setup` and `npm run seed` once against the hosted `DATABASE_URL`.
+4. Because the repository is linked by public URL, pushes do not deploy by themselves: open the service and choose **Manual Deploy → Deploy latest commit**.
 5. Open the live URL a few minutes before presenting. The free tier sleeps after 15 minutes.
 
-Free-tier limits we ran into: _TODO_.
+Free-tier limits we ran into:
+- A Render account can have only **one** free PostgreSQL database. Our first account already had one for another project, so the Blueprint failed with "cannot have more than one active free tier database"; we deployed from a second account.
+- The free web service **sleeps after 15 minutes** without traffic; the first request after that takes about 50 seconds.
+- The free PostgreSQL database **expires 30 days** after it is created, so the live data is for the presentation period only.
 
 ## 14. AI Slop vs. engineered comparison
 
