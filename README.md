@@ -288,6 +288,6 @@ Every member reviewed the generated code and can explain it.
 
 | Name | GitHub username | Role |
 |---|---|---|
-| John Patrick Comadre | [@patcomadre](https://github.com/patcomadre) | _TODO: role_ |
-| Rizalyn Cantong | [@rizalyncantong5-cloud](https://github.com/rizalyncantong5-cloud) | _TODO: role_ |
-| Maricar Vinluan | [@maricarvinluan](https://github.com/maricarvinluan) | _TODO: role_ |
+| John Patrick Comadre | [@patcomadre](https://github.com/patcomadre) | Project lead; backend, scheduling and conflict logic, database, Render deployment |
+| Rizalyn Cantong | [@rizalyncantong5-cloud](https://github.com/rizalyncantong5-cloud) | Documentation (README, architecture page), testing and the AI slop comparison |
+| Maricar Vinluan | [@maricarvinluan](https://github.com/maricarvinluan) | Frontend and UI/UX (login, dashboard, printable schedule), responsive layout |
