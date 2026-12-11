@@ -161,7 +161,7 @@ npm run db:setup            # create the tables
 npm run seed                # load the sample data
 npm run dev                 # http://localhost:3000, restarts when you save
 npm start                   # installs dependencies, then starts (used on Render)
-npm test                    # 47 tests
+npm test                    # 54 tests
 ```
 
 ## 10. Environment variables
@@ -213,20 +213,20 @@ Every seeded user of a role uses that role's password. The seed prints the list 
 
 ## 12. Testing
 
-Run `npm test` (Node.js built-in test runner). The latest output is saved in [docs/test-results.txt](docs/test-results.txt) and currently shows 47 passing, 0 failing.
+Run `npm test` (Node.js built-in test runner). The latest output is saved in [docs/test-results.txt](docs/test-results.txt) and currently shows 54 passing, 0 failing.
 
 | File | Covers |
 |---|---|
 | `test/conflicts.test.js` | Business logic: time parsing, overlaps, conflict finder, availability coverage, panel selection. Each has a positive, a negative and a boundary case |
 | `test/holidays.test.js` | External API with `mock.method(globalThis, 'fetch')`: resolved Promise, cache, rejected Promise (500 and network error), invalid year |
 | `test/ics.test.js` | Calendar file builder |
-| `test/api.test.js` | Starts the app on a random port and calls it with fetch: 200/201, 400 validation, 401, 403, 404, 409 room conflict, 409 holiday, 409 not enough panelists, 503 API down. The database is mocked, so no PostgreSQL is needed |
+| `test/api.test.js` | Starts the app on a random port and calls it with fetch: 200/201, 400 validation, 401, 403, 404, 409 room conflict, 409 holiday, 409 not enough panelists, 503 API down, and the availability rules (403 for students, 409 overlap, a panelist can only add their own window). The database is mocked, so no PostgreSQL is needed |
 
 Comparison with the AI slop version: `npm run test:slop` (slop passes 3/9, engineered passes 9/9).
 
-Screenshot of the full run: 47 tests in 11 suites, all passing. The `--test-reporter=spec` flag only prints one line per test instead of TAP; it runs the same `node --test`.
+Screenshot of the full run: 54 tests in 12 suites, all passing. The `--test-reporter=spec` flag only prints one line per test instead of TAP; it runs the same `node --test`.
 
-![npm test: 47 tests, 47 pass, 0 fail](docs/screenshots/npm-test.png)
+![npm test: 54 tests, 54 pass, 0 fail](docs/screenshots/npm-test.png)
 
 ## 13. Deployment
 
@@ -274,7 +274,7 @@ Tests on both versions (`npm run test:slop`): **AI slop 3/9 pass, engineered 9/9
 | Accessibility | Low-contrast text, emoji-only icons | Labels on every field, `role="alert"` messages, focus outlines |
 | Responsiveness | Fixed 1200 px width breaks on phones | Sidebar collapses on phones; tables scroll |
 | Performance | Fine only because nothing is saved | Holiday cache, indexed queries, non-blocking logging |
-| Tests | None (3/9 in the comparison run) | 47 `node:test` tests |
+| Tests | None (3/9 in the comparison run) | 54 `node:test` tests |
 | Documentation | None | This README + architecture page |
 
 ## 15. AI usage disclosure

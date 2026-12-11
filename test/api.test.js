@@ -220,3 +220,82 @@ describe('holidays endpoint', () => {
     assert.match(res.body.error, /unavailable/);
   });
 });
+
+describe('availability', () => {
+  const panelistToken = jwt.sign({ id: 5, name: 'Test Panelist', role: 'panelist' }, 'test-secret');
+  const coordinatorToken = jwt.sign({ id: 2, name: 'Test Coordinator', role: 'coordinator' }, 'test-secret');
+  const window = { available_date: '2027-01-20', start_time: '13:00', end_time: '17:00' };
+
+  // Answers db.query by looking at the SQL text and records every call.
+  function mockQueries(answers) {
+    const calls = [];
+    mock.method(db, 'query', async (sql, params) => {
+      calls.push({ sql, params });
+      for (const [pattern, result] of answers) if (pattern.test(sql)) return result;
+      return rows();
+    });
+    return calls;
+  }
+
+  test('POST /api/availability as student -> 403', async () => {
+    const res = await call('POST', '/api/availability', { token: studentToken, body: window });
+    assert.equal(res.status, 403);
+    assert.match(res.body.error, /not allowed/);
+  });
+
+  test('POST /api/availability with end before start -> 400', async () => {
+    const res = await call('POST', '/api/availability', {
+      token: panelistToken, body: { ...window, start_time: '17:00', end_time: '13:00' }
+    });
+    assert.equal(res.status, 400);
+  });
+
+  test('POST /api/availability as coordinator without a panelist -> 400', async () => {
+    const res = await call('POST', '/api/availability', { token: coordinatorToken, body: window });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error, 'Choose a panelist.');
+  });
+
+  test('POST /api/availability overlapping a saved window -> 409', async () => {
+    mockQueries([
+      [/FROM users/, rows([{ id: 5 }])],
+      [/start_time < \$4/, rows([{ id: 77 }])]
+    ]);
+    const res = await call('POST', '/api/availability', { token: panelistToken, body: window });
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /overlaps/);
+  });
+
+  test('POST /api/availability as panelist -> 201 and saved for their own ID only', async () => {
+    const calls = mockQueries([
+      [/FROM users/, rows([{ id: 5 }])],
+      [/INSERT INTO panelist_availability/, rows([{ id: 300, panelist_id: 5, ...window }])]
+    ]);
+    // A panelist cannot add a window for someone else, even by sending panelist_id.
+    const res = await call('POST', '/api/availability', {
+      token: panelistToken, body: { ...window, panelist_id: 99 }
+    });
+    assert.equal(res.status, 201);
+    const insert = calls.find(c => /INSERT INTO panelist_availability/.test(c.sql));
+    assert.equal(insert.params[0], 5);
+  });
+
+  test('boundary: a window starting when another ends is not an overlap -> 201', async () => {
+    const calls = mockQueries([
+      [/FROM users/, rows([{ id: 5 }])],
+      [/INSERT INTO panelist_availability/, rows([{ id: 301, panelist_id: 5 }])]
+    ]);
+    const res = await call('POST', '/api/availability', {
+      token: panelistToken, body: { ...window, start_time: '17:00', end_time: '19:00' }
+    });
+    assert.equal(res.status, 201);
+    // The overlap query uses strict < and >, so 13:00-17:00 and 17:00-19:00 do not clash.
+    const overlap = calls.find(c => /start_time < \$4/.test(c.sql));
+    assert.match(overlap.sql, /start_time < \$4::time AND end_time > \$3::time/);
+  });
+
+  test('GET /api/availability as student -> 403', async () => {
+    const res = await call('GET', '/api/availability', { token: studentToken });
+    assert.equal(res.status, 403);
+  });
+});
