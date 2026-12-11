@@ -1827,6 +1827,18 @@ async function availability(content) {
         </h2>
 
         ${rows.length ? `
+          <label class="filter-bar">
+            ${svgIcon('search')}
+            <input
+              id="availFilter"
+              type="search"
+              aria-label="Filter availability"
+              placeholder="Filter by panelist name or date (e.g. Santos, Jan 20)"
+            >
+          </label>
+          <p id="availCount" class="text-sm text-slate-500 mb-2">
+            Showing ${rows.length} of ${rows.length} windows
+          </p>
           <div class="table-wrap">
             <table>
               <thead>
@@ -1840,7 +1852,7 @@ async function availability(content) {
 
               <tbody>
                 ${rows.map(item => `
-                  <tr>
+                  <tr data-avail-row="${esc(`${item.full_name} ${fmtDay(item.available_date.slice(0, 10))}`.toLowerCase())}">
                     <td>${esc(item.full_name)}</td>
                     <td class="nowrap">${fmtDay(item.available_date.slice(0, 10))}</td>
                     <td class="nowrap">${fmtTime(item.start_time)} – ${fmtTime(item.end_time)}</td>
@@ -1870,6 +1882,30 @@ async function availability(content) {
         deleteAvailabilityRecord(button.dataset.deleteAvailability);
       });
     });
+
+    // With 270+ windows the table is long, so the coordinator can filter it
+    // by panelist name or date instead of scrolling.
+    const availFilter = $('#availFilter');
+    if (availFilter) {
+      const tableRows = [...content.querySelectorAll('[data-avail-row]')];
+      const tokens = text => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      // Words match the start of a name or month ("tol" finds Tolentino);
+      // numbers must match exactly, so "20" finds Jan 20 but not 2027.
+      const wordMatches = (word, rowTokens) => /^\d+$/.test(word)
+        ? rowTokens.includes(word)
+        : rowTokens.some(token => token.startsWith(word));
+      tableRows.forEach(row => { row.tokens = tokens(row.dataset.availRow); });
+      availFilter.addEventListener('input', () => {
+        const words = tokens(availFilter.value);
+        let shown = 0;
+        tableRows.forEach(row => {
+          const match = words.every(word => wordMatches(word, row.tokens));
+          row.hidden = !match;
+          if (match) shown++;
+        });
+        $('#availCount').textContent = `Showing ${shown} of ${tableRows.length} windows`;
+      });
+    }
 
     $('#adminAvailForm').onsubmit = async event => {
       event.preventDefault();
