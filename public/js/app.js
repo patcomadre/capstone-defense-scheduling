@@ -1902,6 +1902,13 @@ async function availability(content) {
 }
 
 // PRINTABLE SCHEDULE PER PANELIST
+// The printable schedule shows published defenses only, so the dropdown counts
+// published and draft defenses separately instead of one total.
+function panelistCountLabel(p) {
+  const published = `${p.published_count} published`;
+  return p.draft_count ? `${published}, ${p.draft_count} draft` : published;
+}
+
 async function printableSchedule(content) {
   let panelistOptions = '';
   if (isAdmin()) {
@@ -1910,7 +1917,7 @@ async function printableSchedule(content) {
       <label class="text-sm block max-w-sm no-print">
         Panelist
         <select id="printPanelist" class="field mt-1">
-          ${panelists.map(p => `<option value="${p.id}" ${String(p.id) === String(printPanelistId) ? 'selected' : ''}>${esc(p.full_name)} (${p.defense_count} defense${p.defense_count === 1 ? '' : 's'})</option>`).join('')}
+          ${panelists.map(p => `<option value="${p.id}" ${String(p.id) === String(printPanelistId) ? 'selected' : ''}>${esc(p.full_name)} (${panelistCountLabel(p)})</option>`).join('')}
         </select>
       </label>`;
   }

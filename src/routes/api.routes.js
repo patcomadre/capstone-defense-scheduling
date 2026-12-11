@@ -229,7 +229,11 @@ router.get('/panelists', adminOnly, async (req, res, next) => {
     const result = await query(
       `SELECT u.id, u.full_name, u.email,
               (SELECT COUNT(*) FROM panelist_availability pa WHERE pa.panelist_id = u.id)::int AS availability_count,
-              (SELECT COUNT(*) FROM defense_panelists dp WHERE dp.panelist_id = u.id)::int AS defense_count
+              (SELECT COUNT(*) FROM defense_panelists dp WHERE dp.panelist_id = u.id)::int AS defense_count,
+              (SELECT COUNT(*) FROM defense_panelists dp JOIN defenses d ON d.id = dp.defense_id
+                WHERE dp.panelist_id = u.id AND d.status = 'published')::int AS published_count,
+              (SELECT COUNT(*) FROM defense_panelists dp JOIN defenses d ON d.id = dp.defense_id
+                WHERE dp.panelist_id = u.id AND d.status = 'draft')::int AS draft_count
          FROM users u WHERE u.role = 'panelist' ORDER BY u.full_name`);
     res.json(result.rows);
   } catch (error) { next(error); }
