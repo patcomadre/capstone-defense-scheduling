@@ -359,3 +359,19 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   .top-search { height: 44px; padding: 0 10px 0 12px; }
 }
 @media (max-width: 760px) { .top-search { min-width: 0; } .topbar { overflow: hidden; } }
+
+/* ---------- room colour coding (one colour per room, like a calendar) ---------- */
+.up-row.room-tinted { background: var(--room-bg); border-left: 6px solid var(--room); border-radius: 0 16px 16px 0; }
+.up-row.room-tinted:hover { background: var(--room-bg); filter: brightness(.97); }
+.up-row.room-tinted .date-tile { background: #fff; color: var(--room-ink); }
+.up-row.room-tinted .up-info b { color: var(--room-ink); }
+.room-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--room); margin-right: 6px; vertical-align: 1px; }
+.room-row td:first-child { box-shadow: inset 5px 0 0 var(--room); padding-left: 16px; }
+.room-row td { background: color-mix(in srgb, var(--room-bg) 70%, transparent); }
+.room-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--room-bg); color: var(--room-ink); border: 1px solid var(--room); font-weight: 700; font-size: 13px; white-space: nowrap; }
+.room-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.room-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.room-legend i { width: 12px; height: 12px; border-radius: 3px; }
+@media print {
+  .room-row td, .room-chip, .room-legend i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

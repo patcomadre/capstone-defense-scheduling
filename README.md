@@ -37,6 +37,8 @@ ELEC3 Case Study CS-05 · BSIT IV · Pangasinan State University · SY 2026-2027
 | Room assignment with double-booking check | `checkRoom()` |
 | Schedule publishing (draft → published) | Publish button · `PATCH /api/defenses/:id/publish` |
 | Printable schedule per panelist + .ics calendar | Printable schedule page · `GET /api/my-schedule.ics` |
+| Colour coding by room (one colour per room, like Google Calendar) on the dashboard list, Defense Schedules table, printable schedule and email; status stays a separate badge | `public/js/room-colors.js` |
+| Email my schedule (with the .ics attached) to the address on the account | Send to my email button · `POST /api/my-schedule/email` (Resend) |
 | Philippine holidays from Nager.Date | Dashboard · `GET /api/holidays` |
 | Sign-up for panelists and students | Login page → Create an account |
 
@@ -134,6 +136,7 @@ All responses are JSON. Errors always look like `{ "error": "message" }` (valida
 | PATCH | `/api/defenses/:id/status` | Set draft/published/completed/cancelled | `{status}` | `200 {...}` | Admin, coordinator |
 | GET | `/api/my-schedule` | Signed-in panelist's published defenses (all published for others) | – | `200 [...]` | Any |
 | GET | `/api/my-schedule.ics` | Same schedule as a calendar file | – | `200 text/calendar` | Any |
+| POST | `/api/my-schedule/email` | Emails the same schedule (colour-coded HTML + .ics) to the account email; once per minute | – | `200 {message, to}` · `429` · `502` · `503` | Any |
 
 Status codes: 200 OK, 201 created, 400 validation, 401 not signed in, 403 wrong role, 404 not found, 409 conflict, 500 server error, 503 holiday service down.
 
@@ -142,11 +145,13 @@ Status codes: 200 OK, 201 created, 400 validation, 401 not signed in, 403 wrong 
 | API | Link | Used for | Key needed |
 |---|---|---|---|
 | Nager.Date Public Holidays v3 | https://date.nager.at | Blocks defenses on PH public holidays; dashboard list | No |
+| Resend email API | https://resend.com | Sends a user their schedule by email | Yes, `RESEND_API_KEY` |
 
 - Called only from the server (`src/services/holidays.service.js`) with a 5-second timeout.
 - Cached per year for 24 hours.
 - If the API fails, the dashboard shows a notice and `/api/holidays` returns 503. Scheduling still works, and the response carries a `warning`.
 - Nager.Date has announced that its v3 endpoints end on 31 January 2027. Check the current version before then; the base URL can be changed with `HOLIDAY_API_URL`.
+- Resend is called only from the server (`src/services/email.service.js`) with a 10-second timeout. Without `RESEND_API_KEY` the endpoint answers 503 with a clear message. Without a verified domain, Resend only sends from `onboarding@resend.dev` to the email of the Resend account owner; verify a domain and set `EMAIL_FROM` to email every user.
 
 **Payments:** none. The system does not collect money.
 
@@ -161,7 +166,7 @@ npm run db:setup            # create the tables
 npm run seed                # load the sample data
 npm run dev                 # http://localhost:3000, restarts when you save
 npm start                   # installs dependencies, then starts (used on Render)
-npm test                    # 54 tests
+npm test                    # 59 tests
 ```
 
 ## 10. Environment variables
@@ -176,6 +181,8 @@ npm test                    # 54 tests
 | `JWT_EXPIRES_IN` | `1d` | Token lifetime |
 | `PANEL_SIZE` | `3` | Panelists per defense |
 | `HOLIDAY_API_URL` | `https://date.nager.at/api/v3/PublicHolidays` | Holiday API base URL |
+| `RESEND_API_KEY` | `re_...` (secret) | Resend key for emailing schedules (optional) |
+| `EMAIL_FROM` | `Defense Scheduler <schedule@your-domain.com>` | Sender; defaults to `onboarding@resend.dev` (optional) |
 
 ## 11. Database setup and sample data
 
@@ -213,20 +220,20 @@ Every seeded user of a role uses that role's password. The seed prints the list 
 
 ## 12. Testing
 
-Run `npm test` (Node.js built-in test runner). The latest output is saved in [docs/test-results.txt](docs/test-results.txt) and currently shows 54 passing, 0 failing.
+Run `npm test` (Node.js built-in test runner). The latest output is saved in [docs/test-results.txt](docs/test-results.txt) and currently shows 59 passing, 0 failing.
 
 | File | Covers |
 |---|---|
 | `test/conflicts.test.js` | Business logic: time parsing, overlaps, conflict finder, availability coverage, panel selection. Each has a positive, a negative and a boundary case |
 | `test/holidays.test.js` | External API with `mock.method(globalThis, 'fetch')`: resolved Promise, cache, rejected Promise (500 and network error), invalid year |
 | `test/ics.test.js` | Calendar file builder |
-| `test/api.test.js` | Starts the app on a random port and calls it with fetch: 200/201, 400 validation, 401, 403, 404, 409 room conflict, 409 holiday, 409 not enough panelists, 503 API down, and the availability rules (403 for students, 409 overlap, a panelist can only add their own window). The database is mocked, so no PostgreSQL is needed |
+| `test/api.test.js` | Starts the app on a random port and calls it with fetch: 200/201, 400 validation, 401, 403, 404, 409 room conflict, 409 holiday, 409 not enough panelists, 503 API down, and the availability rules (403 for students, 409 overlap, a panelist can only add their own window), and emailing the schedule (Resend mocked: 200, 401, 429, 502, 503). The database is mocked, so no PostgreSQL is needed |
 
 Comparison with the AI slop version: `npm run test:slop` (slop passes 3/9, engineered passes 9/9).
 
-Screenshot of the full run: 54 tests in 12 suites, all passing. The `--test-reporter=spec` flag only prints one line per test instead of TAP; it runs the same `node --test`.
+Screenshot of the full run: 59 tests in 13 suites, all passing. The `--test-reporter=spec` flag only prints one line per test instead of TAP; it runs the same `node --test`.
 
-![npm test: 54 tests, 54 pass, 0 fail](docs/screenshots/npm-test.png)
+![npm test: 59 tests, 59 pass, 0 fail](docs/screenshots/npm-test.png)
 
 ## 13. Deployment
 
@@ -274,7 +281,7 @@ Tests on both versions (`npm run test:slop`): **AI slop 3/9 pass, engineered 9/9
 | Accessibility | Low-contrast text, emoji-only icons | Labels on every field, `role="alert"` messages, focus outlines |
 | Responsiveness | Fixed 1200 px width breaks on phones | Sidebar collapses on phones; tables scroll |
 | Performance | Fine only because nothing is saved | Holiday cache, indexed queries, non-blocking logging |
-| Tests | None (3/9 in the comparison run) | 54 `node:test` tests |
+| Tests | None (3/9 in the comparison run) | 59 `node:test` tests |
 | Documentation | None | This README + architecture page |
 
 ## 15. AI usage disclosure

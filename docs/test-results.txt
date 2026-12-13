@@ -3,416 +3,465 @@ TAP version 13
     # Subtest: GET /api/health -> 200
     ok 1 - GET /api/health -> 200
       ---
-      duration_ms: 170.2885
+      duration_ms: 442.4693
       type: 'test'
       ...
     # Subtest: GET /api/rooms without a token -> 401 with { error }
     ok 2 - GET /api/rooms without a token -> 401 with { error }
       ---
-      duration_ms: 11.0432
+      duration_ms: 16.2842
       type: 'test'
       ...
     # Subtest: POST /api/auth/login with no body -> 400 (no crash)
     ok 3 - POST /api/auth/login with no body -> 400 (no crash)
       ---
-      duration_ms: 38.8438
+      duration_ms: 76.1249
       type: 'test'
       ...
     # Subtest: POST /api/auth/register rejects admin role -> 400
     ok 4 - POST /api/auth/register rejects admin role -> 400
       ---
-      duration_ms: 13.3119
+      duration_ms: 14.8779
       type: 'test'
       ...
     # Subtest: POST /api/auth/register success -> 201 with token
     ok 5 - POST /api/auth/register success -> 201 with token
       ---
-      duration_ms: 533.815
+      duration_ms: 747.0207
       type: 'test'
       ...
     # Subtest: POST /api/auth/register duplicate email -> 409
     ok 6 - POST /api/auth/register duplicate email -> 409
       ---
-      duration_ms: 454.7994
+      duration_ms: 648.7487
       type: 'test'
       ...
     1..6
 ok 1 - public endpoints
   ---
-  duration_ms: 1227.3445
+  duration_ms: 1951.2869
   type: 'suite'
   ...
 # Subtest: rooms
     # Subtest: POST /api/rooms valid -> 201
     ok 1 - POST /api/rooms valid -> 201
       ---
-      duration_ms: 18.3675
+      duration_ms: 13.2365
       type: 'test'
       ...
     # Subtest: POST /api/rooms invalid capacity -> 400
     ok 2 - POST /api/rooms invalid capacity -> 400
       ---
-      duration_ms: 15.0079
+      duration_ms: 10.3415
       type: 'test'
       ...
     # Subtest: POST /api/rooms as student -> 403
     ok 3 - POST /api/rooms as student -> 403
       ---
-      duration_ms: 15.2544
+      duration_ms: 15.0621
       type: 'test'
       ...
     # Subtest: GET /api/rooms/999 -> 404
     ok 4 - GET /api/rooms/999 -> 404
       ---
-      duration_ms: 23.3066
+      duration_ms: 12.5687
       type: 'test'
       ...
     # Subtest: GET /api/rooms/abc -> 400
     ok 5 - GET /api/rooms/abc -> 400
       ---
-      duration_ms: 8.257
+      duration_ms: 17.5558
       type: 'test'
       ...
     1..5
 ok 2 - rooms
   ---
-  duration_ms: 81.3337
+  duration_ms: 69.7416
   type: 'suite'
   ...
 # Subtest: defenses
     # Subtest: POST /api/defenses with end before start -> 400
     ok 1 - POST /api/defenses with end before start -> 400
       ---
-      duration_ms: 24.575
+      duration_ms: 14.5563
       type: 'test'
       ...
     # Subtest: POST /api/defenses when the room is booked -> 409
     ok 2 - POST /api/defenses when the room is booked -> 409
       ---
-      duration_ms: 16.9641
+      duration_ms: 15.2773
       type: 'test'
       ...
     # Subtest: POST /api/defenses with too few available panelists -> 409
     ok 3 - POST /api/defenses with too few available panelists -> 409
       ---
-      duration_ms: 15.559
+      duration_ms: 7.8489
       type: 'test'
       ...
     # Subtest: POST /api/defenses on a public holiday -> 409
     ok 4 - POST /api/defenses on a public holiday -> 409
       ---
-      duration_ms: 11.1369
+      duration_ms: 7.9376
       type: 'test'
       ...
     # Subtest: POST /api/defenses success -> 201 with 3 panelists
     ok 5 - POST /api/defenses success -> 201 with 3 panelists
       ---
-      duration_ms: 61.5364
+      duration_ms: 30.5673
       type: 'test'
       ...
     # Subtest: DELETE /api/defenses/12345 -> 404
     ok 6 - DELETE /api/defenses/12345 -> 404
       ---
-      duration_ms: 8.5939
+      duration_ms: 5.9716
       type: 'test'
       ...
     # Subtest: unknown /api route -> 404 JSON
     ok 7 - unknown /api route -> 404 JSON
       ---
-      duration_ms: 11.1661
+      duration_ms: 6.0717
       type: 'test'
       ...
     1..7
 ok 3 - defenses
   ---
-  duration_ms: 150.2831
+  duration_ms: 88.9434
   type: 'suite'
   ...
 # Subtest: holidays endpoint
     # Subtest: GET /api/holidays -> 200 from the (mocked) API
     ok 1 - GET /api/holidays -> 200 from the (mocked) API
       ---
-      duration_ms: 14.5921
+      duration_ms: 9.7875
       type: 'test'
       ...
     # Subtest: GET /api/holidays when the API is down -> 503 friendly error
     ok 2 - GET /api/holidays when the API is down -> 503 friendly error
       ---
-      duration_ms: 8.8243
+      duration_ms: 5.1302
       type: 'test'
       ...
     1..2
 ok 4 - holidays endpoint
   ---
-  duration_ms: 23.7381
+  duration_ms: 15.2038
   type: 'suite'
   ...
 # Subtest: availability
     # Subtest: POST /api/availability as student -> 403
     ok 1 - POST /api/availability as student -> 403
       ---
-      duration_ms: 15.1573
+      duration_ms: 8.2606
       type: 'test'
       ...
     # Subtest: POST /api/availability with end before start -> 400
     ok 2 - POST /api/availability with end before start -> 400
       ---
-      duration_ms: 8.4254
+      duration_ms: 6.4359
       type: 'test'
       ...
     # Subtest: POST /api/availability as coordinator without a panelist -> 400
     ok 3 - POST /api/availability as coordinator without a panelist -> 400
       ---
-      duration_ms: 7.6879
+      duration_ms: 6.2678
       type: 'test'
       ...
     # Subtest: POST /api/availability overlapping a saved window -> 409
     ok 4 - POST /api/availability overlapping a saved window -> 409
       ---
-      duration_ms: 9.2943
+      duration_ms: 7.2913
       type: 'test'
       ...
     # Subtest: POST /api/availability as panelist -> 201 and saved for their own ID only
     ok 5 - POST /api/availability as panelist -> 201 and saved for their own ID only
       ---
-      duration_ms: 11.6838
+      duration_ms: 7.0712
       type: 'test'
       ...
     # Subtest: boundary: a window starting when another ends is not an overlap -> 201
     ok 6 - boundary: a window starting when another ends is not an overlap -> 201
       ---
-      duration_ms: 11.653
+      duration_ms: 6.3308
       type: 'test'
       ...
     # Subtest: GET /api/availability as student -> 403
     ok 7 - GET /api/availability as student -> 403
       ---
-      duration_ms: 6.4543
+      duration_ms: 8.4629
       type: 'test'
       ...
     1..7
 ok 5 - availability
   ---
-  duration_ms: 71.1525
+  duration_ms: 50.8805
+  type: 'suite'
+  ...
+# AppError: Email is not set up on the server yet (missing RESEND_API_KEY).
+#     at sendScheduleEmail (file:///D:/capstone-defense-scheduling/src/services/email.service.js:70:22)
+#     at file:///D:/capstone-defense-scheduling/src/routes/api.routes.js:456:24
+#     at process.processTicksAndRejections (node:internal/process/task_queues:105:5) {
+#   status: 503
+# }
+# Subtest: email schedule (Resend mocked)
+    # Subtest: POST /api/my-schedule/email without RESEND_API_KEY -> 503
+    ok 1 - POST /api/my-schedule/email without RESEND_API_KEY -> 503
+      ---
+      duration_ms: 8.206
+      type: 'test'
+      ...
+    # Subtest: POST /api/my-schedule/email -> 200, sends colour-coded HTML and the .ics to the account email
+    ok 2 - POST /api/my-schedule/email -> 200, sends colour-coded HTML and the .ics to the account email
+      ---
+      duration_ms: 8.7612
+      type: 'test'
+      ...
+    # Subtest: a second email within a minute -> 429
+    ok 3 - a second email within a minute -> 429
+      ---
+      duration_ms: 11.0944
+      type: 'test'
+      ...
+# AppError: The email could not be sent: You can only send testing emails to your own email address
+#     at sendScheduleEmail (file:///D:/capstone-defense-scheduling/src/services/email.service.js:95:11)
+#     at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+#     at async file:///D:/capstone-defense-scheduling/src/routes/api.routes.js:456:18 {
+#   status: 502
+# }
+    # Subtest: Resend refuses (e.g. testing-mode recipient) -> 502 with its reason
+    ok 4 - Resend refuses (e.g. testing-mode recipient) -> 502 with its reason
+      ---
+      duration_ms: 6.4571
+      type: 'test'
+      ...
+    # Subtest: POST /api/my-schedule/email without a token -> 401
+    ok 5 - POST /api/my-schedule/email without a token -> 401
+      ---
+      duration_ms: 4.5758
+      type: 'test'
+      ...
+    1..5
+ok 6 - email schedule (Resend mocked)
+  ---
+  duration_ms: 39.571
   type: 'suite'
   ...
 # Subtest: timeToMinutes
     # Subtest: converts HH:MM and HH:MM:SS
     ok 1 - converts HH:MM and HH:MM:SS
       ---
-      duration_ms: 2.0142
+      duration_ms: 27.6926
       type: 'test'
       ...
     # Subtest: rejects invalid times
     ok 2 - rejects invalid times
       ---
-      duration_ms: 1.0294
+      duration_ms: 2.1261
       type: 'test'
       ...
     # Subtest: boundary: midnight and 23:59
     ok 3 - boundary: midnight and 23:59
       ---
-      duration_ms: 0.389
+      duration_ms: 1.3619
       type: 'test'
       ...
     1..3
-ok 6 - timeToMinutes
+ok 7 - timeToMinutes
   ---
-  duration_ms: 5.2423
+  duration_ms: 55.8882
   type: 'suite'
   ...
 # Subtest: validateTimeRange
     # Subtest: returns the duration in minutes
     ok 1 - returns the duration in minutes
       ---
-      duration_ms: 0.3661
+      duration_ms: 0.5304
       type: 'test'
       ...
     # Subtest: rejects end before start
     ok 2 - rejects end before start
       ---
-      duration_ms: 5.0587
+      duration_ms: 0.4869
       type: 'test'
       ...
     # Subtest: boundary: equal start and end is rejected
     ok 3 - boundary: equal start and end is rejected
       ---
-      duration_ms: 0.4416
+      duration_ms: 0.2732
       type: 'test'
       ...
     1..3
-ok 7 - validateTimeRange
+ok 8 - validateTimeRange
   ---
-  duration_ms: 6.3817
+  duration_ms: 1.7514
   type: 'suite'
   ...
 # Subtest: overlaps
     # Subtest: detects overlapping ranges
     ok 1 - detects overlapping ranges
       ---
-      duration_ms: 0.5582
+      duration_ms: 0.5016
       type: 'test'
       ...
     # Subtest: separate ranges do not overlap
     ok 2 - separate ranges do not overlap
       ---
-      duration_ms: 0.3464
+      duration_ms: 0.2879
       type: 'test'
       ...
     # Subtest: boundary: back-to-back ranges do not overlap
     ok 3 - boundary: back-to-back ranges do not overlap
       ---
-      duration_ms: 0.3887
+      duration_ms: 0.3144
       type: 'test'
       ...
     1..3
-ok 8 - overlaps
+ok 9 - overlaps
   ---
-  duration_ms: 2.1608
+  duration_ms: 1.8545
   type: 'suite'
   ...
 # Subtest: findConflicts
     # Subtest: finds a same-room clash
     ok 1 - finds a same-room clash
       ---
-      duration_ms: 0.6126
+      duration_ms: 0.5756
       type: 'test'
       ...
     # Subtest: finds a same-panelist clash in another room
     ok 2 - finds a same-panelist clash in another room
       ---
-      duration_ms: 0.2346
+      duration_ms: 0.2168
       type: 'test'
       ...
     # Subtest: ignores other days, cancelled defenses and itself
     ok 3 - ignores other days, cancelled defenses and itself
       ---
-      duration_ms: 0.1778
+      duration_ms: 0.1624
       type: 'test'
       ...
     1..3
-ok 9 - findConflicts
+ok 10 - findConflicts
   ---
-  duration_ms: 1.2615
+  duration_ms: 1.2417
   type: 'suite'
   ...
 # Subtest: isCoveredByAvailability
     # Subtest: covered by a wider window
     ok 1 - covered by a wider window
       ---
-      duration_ms: 0.4048
+      duration_ms: 0.4931
       type: 'test'
       ...
     # Subtest: not covered when the window ends too early or is another day
     ok 2 - not covered when the window ends too early or is another day
       ---
-      duration_ms: 0.1901
+      duration_ms: 0.2016
       type: 'test'
       ...
     # Subtest: boundary: window exactly equal to the slot counts
     ok 3 - boundary: window exactly equal to the slot counts
       ---
-      duration_ms: 0.1809
+      duration_ms: 0.1504
       type: 'test'
       ...
     1..3
-ok 10 - isCoveredByAvailability
+ok 11 - isCoveredByAvailability
   ---
-  duration_ms: 1.1947
+  duration_ms: 2.7133
   type: 'suite'
   ...
 # Subtest: pickPanelists
     # Subtest: prefers the least busy, then alphabetical
     ok 1 - prefers the least busy, then alphabetical
       ---
-      duration_ms: 22.8135
+      duration_ms: 119.0967
       type: 'test'
       ...
     # Subtest: throws when too few panelists are free
     ok 2 - throws when too few panelists are free
       ---
-      duration_ms: 0.3328
+      duration_ms: 0.2875
       type: 'test'
       ...
     # Subtest: boundary: exactly enough candidates
     ok 3 - boundary: exactly enough candidates
       ---
-      duration_ms: 0.3222
+      duration_ms: 0.2528
       type: 'test'
       ...
     1..3
-ok 11 - pickPanelists
+ok 12 - pickPanelists
   ---
-  duration_ms: 23.7034
+  duration_ms: 119.8897
   type: 'suite'
   ...
 # Subtest: toDateKey handles strings and Date objects
-ok 12 - toDateKey handles strings and Date objects
+ok 13 - toDateKey handles strings and Date objects
   ---
-  duration_ms: 4.6713
+  duration_ms: 3.6976
   type: 'test'
   ...
 # Subtest: holiday service (Nager.Date, mocked)
     # Subtest: resolves with only date and name, and caches the year
     ok 1 - resolves with only date and name, and caches the year
       ---
-      duration_ms: 6.445
+      duration_ms: 82.1407
       type: 'test'
       ...
     # Subtest: rejects with a friendly message when the API returns 500
     ok 2 - rejects with a friendly message when the API returns 500
       ---
-      duration_ms: 2.0389
+      duration_ms: 1.7418
       type: 'test'
       ...
     # Subtest: rejects when the network fails
     ok 3 - rejects when the network fails
       ---
-      duration_ms: 1.2408
+      duration_ms: 1.2962
       type: 'test'
       ...
     # Subtest: rejects an invalid year without calling the API
     ok 4 - rejects an invalid year without calling the API
       ---
-      duration_ms: 1.3742
+      duration_ms: 1.0301
       type: 'test'
       ...
     # Subtest: findHoliday returns the holiday, null, or {unavailable}
     ok 5 - findHoliday returns the holiday, null, or {unavailable}
       ---
-      duration_ms: 1.1939
+      duration_ms: 1.2386
       type: 'test'
       ...
     1..5
-ok 13 - holiday service (Nager.Date, mocked)
+ok 14 - holiday service (Nager.Date, mocked)
   ---
-  duration_ms: 16.9422
+  duration_ms: 89.9878
   type: 'suite'
   ...
 # Subtest: builds one VEVENT per defense with local start and end
-ok 14 - builds one VEVENT per defense with local start and end
+ok 15 - builds one VEVENT per defense with local start and end
   ---
-  duration_ms: 6.3493
+  duration_ms: 9.8829
   type: 'test'
   ...
 # Subtest: escapes commas and keeps a stable UID
-ok 15 - escapes commas and keeps a stable UID
+ok 16 - escapes commas and keeps a stable UID
   ---
-  duration_ms: 0.801
+  duration_ms: 1.2177
   type: 'test'
   ...
 # Subtest: boundary: an empty schedule is still a valid calendar
-ok 16 - boundary: an empty schedule is still a valid calendar
+ok 17 - boundary: an empty schedule is still a valid calendar
   ---
-  duration_ms: 0.359
+  duration_ms: 0.9008
   type: 'test'
   ...
-1..16
-# tests 54
-# suites 12
-# pass 54
+1..17
+# tests 59
+# suites 13
+# pass 59
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2597.6671
+# duration_ms 5224.4678
