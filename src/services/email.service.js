@@ -1,29 +1,18 @@
 import { AppError } from '../utils/errors.js';
-import { toDateKey } from '../utils/conflicts.js';
+import { fmtDay, fmtTime } from '../utils/format.js';
 import { roomColor } from '../../public/js/room-colors.js';
 
 // Sends a user's published defense schedule by email through Resend
-// (https://resend.com), with the .ics calendar file attached.
+// (https://resend.com), with the schedule as a PDF and the .ics calendar file attached.
 // Needs RESEND_API_KEY. EMAIL_FROM is optional: without a verified domain,
 // Resend only allows onboarding@resend.dev as sender, and only to the email
 // address of the Resend account owner.
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const DEFAULT_FROM = 'Defense Scheduler <onboarding@resend.dev>';
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-function fmtDay(value) {
-  const [y, m, d] = toDateKey(value).split('-').map(Number);
-  return `${MONTHS[m - 1]} ${d}, ${y}`;
-}
-
-function fmtTime(value) {
-  const [h, m] = String(value).slice(0, 5).split(':').map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
 // Email clients ignore <style> and CSS variables, so every colour is inline.
@@ -44,7 +33,7 @@ export function buildScheduleEmail(name, defenses) {
     <div style="font-family:Arial,sans-serif;color:#1b1846;max-width:720px">
       <p style="font-size:12px;letter-spacing:2px;color:#5d5a7e;margin:0">CAPSTONE DEFENSE SCHEDULE</p>
       <h2 style="margin:4px 0 4px">${escapeHtml(name)}</h2>
-      <p style="color:#5d5a7e;margin:0 0 16px">Published schedules only. Open the attached .ics file to add them to Google Calendar.</p>
+      <p style="color:#5d5a7e;margin:0 0 16px">Published schedules only. The same schedule is attached as a PDF; open the .ics file to add it to Google Calendar.</p>
       ${defenses.length ? `
         <table style="border-collapse:separate;border-spacing:0 6px;width:100%;font-size:14px">
           <tr style="text-align:left;color:#5d5a7e;font-size:12px"><th style="padding:0 12px">Date / time</th><th style="padding:0 12px">Group / project</th><th style="padding:0 12px">Room</th><th style="padding:0 12px">Panel</th></tr>
@@ -65,7 +54,7 @@ export function buildScheduleEmail(name, defenses) {
   return { html, text };
 }
 
-export async function sendScheduleEmail({ to, name, defenses, ics }) {
+export async function sendScheduleEmail({ to, name, defenses, ics, pdf }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new AppError(503, 'Email is not set up on the server yet (missing RESEND_API_KEY).');
 
@@ -81,7 +70,10 @@ export async function sendScheduleEmail({ to, name, defenses, ics }) {
         subject: `Your capstone defense schedule (${defenses.length} defense${defenses.length === 1 ? '' : 's'})`,
         html,
         text,
-        attachments: [{ filename: 'defense-schedule.ics', content: Buffer.from(ics).toString('base64') }]
+        attachments: [
+          ...(pdf ? [{ filename: 'defense-schedule.pdf', content: Buffer.from(pdf).toString('base64') }] : []),
+          { filename: 'defense-schedule.ics', content: Buffer.from(ics).toString('base64') }
+        ]
       }),
       signal: AbortSignal.timeout(10000)
     });

@@ -1966,6 +1966,7 @@ async function printableSchedule(content) {
         ${panelistOptions}
         <div class="flex gap-2">
           <button class="btn" id="printBtn">⎙ Print</button>
+          <button class="btn-light" id="pdfBtn">⇩ Download PDF</button>
           ${isAdmin() ? '' : '<button class="btn-light" id="icsBtn">Add to calendar (.ics)</button>'}
           ${isAdmin() ? '' : '<button class="btn-light" id="emailBtn">✉ Send to my email</button>'}
         </div>
@@ -2016,6 +2017,20 @@ async function printableSchedule(content) {
 
   $('#printPanelist')?.addEventListener('change', render);
   $('#printBtn').onclick = () => window.print();
+  $('#pdfBtn').addEventListener('click', async () => {
+    const url = isAdmin() ? `/api/panelists/${$('#printPanelist').value}/schedule.pdf` : '/api/my-schedule.pdf';
+    try {
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error('Could not create the PDF.');
+      const link = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(await response.blob()), download: 'defense-schedule.pdf'
+      });
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (error) {
+      toast(error.message);
+    }
+  });
   $('#emailBtn')?.addEventListener('click', async () => {
     const button = $('#emailBtn');
     button.disabled = true;

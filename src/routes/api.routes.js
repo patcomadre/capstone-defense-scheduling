@@ -16,6 +16,7 @@ import {
 import { getPhHolidays } from '../services/holidays.service.js';
 import { buildIcs } from '../services/ics.service.js';
 import { sendScheduleEmail } from '../services/email.service.js';
+import { buildSchedulePdf } from '../services/pdf.service.js';
 
 const router = Router();
 router.use(authenticate);
@@ -251,6 +252,18 @@ router.get('/panelists/:id/schedule', adminOnly, idParam, validate, async (req, 
   } catch (error) { next(error); }
 });
 
+// Same printable schedule as a PDF download (coordinator view).
+router.get('/panelists/:id/schedule.pdf', adminOnly, idParam, validate, async (req, res, next) => {
+  try {
+    const panelist = await query(
+      "SELECT id, full_name FROM users WHERE id = $1 AND role = 'panelist'", [req.params.id]
+    );
+    if (!panelist.rowCount) throw notFound('Panelist not found.');
+    const pdf = await buildSchedulePdf(panelist.rows[0].full_name, await publishedScheduleFor(req.params.id));
+    res.type('application/pdf').attachment('defense-schedule.pdf').send(pdf);
+  } catch (error) { next(error); }
+});
+
 // Panelists free for a slot (availability covers it and no other defense).
 router.get('/panelist-suggestions', adminOnly, [
   queryParam('defense_date').isDate({ format: 'YYYY-MM-DD', strictMode: true }).withMessage('A valid defense date is required.'),
@@ -436,7 +449,15 @@ router.get('/my-schedule.ics', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-// Emails the signed-in user's published schedule (with the .ics attached)
+// Printable schedule of the signed-in user as a PDF download.
+router.get('/my-schedule.pdf', async (req, res, next) => {
+  try {
+    const pdf = await buildSchedulePdf(req.user.name, await mySchedule(req.user));
+    res.type('application/pdf').attachment('defense-schedule.pdf').send(pdf);
+  } catch (error) { next(error); }
+});
+
+// Emails the signed-in user's published schedule (PDF and .ics attached)
 // to the address on their account. One email per user per minute.
 const EMAIL_COOLDOWN_MS = 60 * 1000;
 const lastEmailAt = new Map();
@@ -453,7 +474,8 @@ router.post('/my-schedule/email', async (req, res, next) => {
 
     const defenses = await mySchedule(req.user);
     const ics = buildIcs(defenses, `Defense schedule - ${name}`);
-    const sent = await sendScheduleEmail({ to: email, name, defenses, ics });
+    const pdf = await buildSchedulePdf(name, defenses);
+    const sent = await sendScheduleEmail({ to: email, name, defenses, ics, pdf });
     lastEmailAt.set(req.user.id, Date.now());
     res.json({ message: `Schedule sent to ${email}.`, to: email, defenses: defenses.length, id: sent.id });
   } catch (error) { next(error); }
