@@ -299,3 +299,74 @@ describe('availability', () => {
     assert.equal(res.status, 403);
   });
 });
+
+describe('email schedule (Resend mocked)', () => {
+  const tokenFor = id => jwt.sign({ id, name: 'Mail Panelist', role: 'panelist' }, 'test-secret');
+  const defense = {
+    id: 41, room_id: 3, room_name: 'CL-101', group_name: 'BSIT 4A <Group 1>', project_title: 'Inventory',
+    defense_date: '2027-01-20', start_time: '13:00', end_time: '15:00', status: 'published',
+    panelists: [{ id: 5, name: 'Andrea Bautista' }]
+  };
+  function mockDb() {
+    mock.method(db, 'query', async sql => {
+      if (/FROM users WHERE id/.test(sql)) return rows([{ full_name: 'Andrea Bautista', email: 'andrea@example.test' }]);
+      return rows([defense]);
+    });
+  }
+  afterEach(() => { delete process.env.RESEND_API_KEY; });
+
+  test('POST /api/my-schedule/email without RESEND_API_KEY -> 503', async () => {
+    mockDb();
+    const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(501) });
+    assert.equal(res.status, 503);
+    assert.match(res.body.error, /RESEND_API_KEY/);
+  });
+
+  test('POST /api/my-schedule/email -> 200, sends colour-coded HTML and the .ics to the account email', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    mockDb();
+    let sent;
+    mock.method(globalThis, 'fetch', async (url, options) => {
+      sent = { url, options, body: JSON.parse(options.body) };
+      return { ok: true, status: 200, json: async () => ({ id: 'email_123' }) };
+    });
+    const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(502) });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.to, 'andrea@example.test');
+    assert.equal(sent.url, 'https://api.resend.com/emails');
+    assert.equal(sent.options.headers.Authorization, 'Bearer re_test_key');
+    assert.deepEqual(sent.body.to, ['andrea@example.test']);
+    assert.match(sent.body.html, /CL-101/);
+    assert.match(sent.body.html, /border-left:6px solid #/);       // room colour bar
+    assert.match(sent.body.html, /BSIT 4A &lt;Group 1&gt;/);        // HTML is escaped
+    const ics = Buffer.from(sent.body.attachments[0].content, 'base64').toString();
+    assert.match(ics, /BEGIN:VCALENDAR/);
+    assert.match(ics, /LOCATION:CL-101/);
+  });
+
+  test('a second email within a minute -> 429', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    mockDb();
+    mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 200, json: async () => ({ id: 'x' }) }));
+    const first = await call('POST', '/api/my-schedule/email', { token: tokenFor(503) });
+    const second = await call('POST', '/api/my-schedule/email', { token: tokenFor(503) });
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 429);
+  });
+
+  test('Resend refuses (e.g. testing-mode recipient) -> 502 with its reason', async () => {
+    process.env.RESEND_API_KEY = 're_test_key';
+    mockDb();
+    mock.method(globalThis, 'fetch', async () => ({
+      ok: false, status: 403, json: async () => ({ message: 'You can only send testing emails to your own email address' })
+    }));
+    const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(504) });
+    assert.equal(res.status, 502);
+    assert.match(res.body.error, /only send testing emails/);
+  });
+
+  test('POST /api/my-schedule/email without a token -> 401', async () => {
+    const res = await call('POST', '/api/my-schedule/email');
+    assert.equal(res.status, 401);
+  });
+});

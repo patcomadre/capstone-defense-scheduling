@@ -1,4 +1,6 @@
 
+import { roomStyle, roomLegend } from './room-colors.js';
+
 const $ = (selector) => document.querySelector(selector);
 
 // "Remember me" keeps the session in localStorage; otherwise it lasts until the tab closes.
@@ -455,12 +457,12 @@ function renderUpcoming() {
   box.innerHTML = list.length ? list.map(d => {
     const [, m, day] = d.defense_date.split('-');
     return `
-      <div class="up-row">
+      <div class="up-row room-tinted" style="${roomStyle(d.room_id)}">
         <div class="date-tile"><small>${MONTHS[Number(m) - 1].slice(0, 3).toUpperCase()}</small><b>${Number(day)}</b></div>
         <div class="up-info">
           <small>${fmtTime(d.start_time)} – ${fmtTime(d.end_time)}</small>
           <b>${esc(d.group_name)}</b>
-          <span>${esc(d.room_name)} · Panel: ${(d.panelists || []).length}</span>
+          <span><i class="room-dot"></i>${esc(d.room_name)} · Panel: ${(d.panelists || []).length}</span>
         </div>
         <span class="pill pill-${esc(d.status)}">${esc(STATUS_INFO[d.status]?.label || d.status)}</span>
         <button class="icon-btn sm" data-open-defense="${d.id}" aria-label="Open ${esc(d.group_name)} in Defense Schedules">${svgIcon('dots')}</button>
@@ -710,7 +712,7 @@ function scheduleTable(rows, canManage = false) {
 
         <tbody>
           ${rows.map(defense => `
-            <tr>
+            <tr class="room-row" style="${roomStyle(defense.room_id)}">
               <td class="nowrap">${esc(fmtDay(defense.defense_date.slice(0, 10)))}</td>
 
               <td class="nowrap">
@@ -724,7 +726,7 @@ function scheduleTable(rows, canManage = false) {
                 </div>
               </td>
 
-              <td>${esc(defense.room_name || '')}</td>
+              <td><span class="room-chip">${esc(defense.room_name || '')}</span></td>
 
               <td>
                 ${(defense.panelists || [])
@@ -1965,6 +1967,7 @@ async function printableSchedule(content) {
         <div class="flex gap-2">
           <button class="btn" id="printBtn">⎙ Print</button>
           ${isAdmin() ? '' : '<button class="btn-light" id="icsBtn">Add to calendar (.ics)</button>'}
+          ${isAdmin() ? '' : '<button class="btn-light" id="emailBtn">✉ Send to my email</button>'}
         </div>
       </div>
       <div id="printArea" class="text-slate-500">Loading…</div>
@@ -1989,14 +1992,17 @@ async function printableSchedule(content) {
           <h2 class="text-2xl font-bold text-slate-900 mt-1">${esc(name)}</h2>
           <p class="text-sm text-slate-500 mb-4">Published schedules only · printed ${fmtDay(todayKey())}</p>
           ${defenses.length ? `
+            <div class="room-legend" aria-label="Room colours">
+              ${roomLegend(defenses).map(r => `<span><i style="background:${r.main}"></i>${esc(r.name)}</span>`).join('')}
+            </div>
             <table>
               <thead><tr><th>Date</th><th>Time</th><th>Group / Project</th><th>Room</th><th>Panel</th></tr></thead>
               <tbody>${defenses.map(d => `
-                <tr>
+                <tr class="room-row" style="${roomStyle(d.room_id)}">
                   <td class="nowrap">${fmtDay(String(d.defense_date).slice(0, 10))}</td>
                   <td class="nowrap">${fmtTime(d.start_time)} – ${fmtTime(d.end_time)}</td>
                   <td><b>${esc(d.group_name)}</b><div class="text-slate-500">${esc(d.project_title)}</div></td>
-                  <td>${esc(d.room_name)}</td>
+                  <td><span class="room-chip">${esc(d.room_name)}</span></td>
                   <td>${(d.panelists || []).map(p => esc(p.name)).join(', ')}</td>
                 </tr>`).join('')}</tbody>
             </table>
@@ -2010,6 +2016,20 @@ async function printableSchedule(content) {
 
   $('#printPanelist')?.addEventListener('change', render);
   $('#printBtn').onclick = () => window.print();
+  $('#emailBtn')?.addEventListener('click', async () => {
+    const button = $('#emailBtn');
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    try {
+      const result = await api('/my-schedule/email', { method: 'POST' });
+      toast(result.message);
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = '✉ Send to my email';
+    }
+  });
   $('#icsBtn')?.addEventListener('click', async () => {
     try {
       const response = await fetch('/api/my-schedule.ics', { headers: { Authorization: `Bearer ${token}` } });

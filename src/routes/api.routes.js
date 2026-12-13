@@ -3,7 +3,7 @@ import { body, param, query as queryParam } from 'express-validator';
 import { query } from '../config/db.js';
 import { authenticate, authorize, ADMIN_ROLES } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { notFound, badRequest } from '../utils/errors.js';
+import { notFound, badRequest, AppError } from '../utils/errors.js';
 import { isValidTime, timeToMinutes } from '../utils/conflicts.js';
 import {
   createDefense,
@@ -15,6 +15,7 @@ import {
 } from '../services/scheduling.service.js';
 import { getPhHolidays } from '../services/holidays.service.js';
 import { buildIcs } from '../services/ics.service.js';
+import { sendScheduleEmail } from '../services/email.service.js';
 
 const router = Router();
 router.use(authenticate);
@@ -432,6 +433,29 @@ router.get('/my-schedule.ics', async (req, res, next) => {
   try {
     const ics = buildIcs(await mySchedule(req.user), `Defense schedule - ${req.user.name}`);
     res.type('text/calendar').attachment('defense-schedule.ics').send(ics);
+  } catch (error) { next(error); }
+});
+
+// Emails the signed-in user's published schedule (with the .ics attached)
+// to the address on their account. One email per user per minute.
+const EMAIL_COOLDOWN_MS = 60 * 1000;
+const lastEmailAt = new Map();
+
+router.post('/my-schedule/email', async (req, res, next) => {
+  try {
+    const wait = (lastEmailAt.get(req.user.id) || 0) + EMAIL_COOLDOWN_MS - Date.now();
+    if (wait > 0) {
+      throw new AppError(429, `Your schedule was just emailed. Try again in ${Math.ceil(wait / 1000)} seconds.`);
+    }
+    const account = await query('SELECT full_name, email FROM users WHERE id = $1', [req.user.id]);
+    if (!account.rowCount) throw notFound('Your account was not found.');
+    const { full_name: name, email } = account.rows[0];
+
+    const defenses = await mySchedule(req.user);
+    const ics = buildIcs(defenses, `Defense schedule - ${name}`);
+    const sent = await sendScheduleEmail({ to: email, name, defenses, ics });
+    lastEmailAt.set(req.user.id, Date.now());
+    res.json({ message: `Schedule sent to ${email}.`, to: email, defenses: defenses.length, id: sent.id });
   } catch (error) { next(error); }
 });
 
