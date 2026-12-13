@@ -322,7 +322,7 @@ describe('email schedule (Resend mocked)', () => {
     assert.match(res.body.error, /RESEND_API_KEY/);
   });
 
-  test('POST /api/my-schedule/email -> 200, sends colour-coded HTML and the .ics to the account email', async () => {
+  test('POST /api/my-schedule/email -> 200, sends colour-coded HTML, the PDF and the .ics to the account email', async () => {
     process.env.RESEND_API_KEY = 're_test_key';
     mockDb();
     let sent;
@@ -339,7 +339,9 @@ describe('email schedule (Resend mocked)', () => {
     assert.match(sent.body.html, /CL-101/);
     assert.match(sent.body.html, /border-left:6px solid #/);       // room colour bar
     assert.match(sent.body.html, /BSIT 4A &lt;Group 1&gt;/);        // HTML is escaped
-    const ics = Buffer.from(sent.body.attachments[0].content, 'base64').toString();
+    const files = Object.fromEntries(sent.body.attachments.map(a => [a.filename, Buffer.from(a.content, 'base64')]));
+    assert.equal(files['defense-schedule.pdf'].subarray(0, 5).toString(), '%PDF-');
+    const ics = files['defense-schedule.ics'].toString();
     assert.match(ics, /BEGIN:VCALENDAR/);
     assert.match(ics, /LOCATION:CL-101/);
   });
@@ -368,5 +370,49 @@ describe('email schedule (Resend mocked)', () => {
   test('POST /api/my-schedule/email without a token -> 401', async () => {
     const res = await call('POST', '/api/my-schedule/email');
     assert.equal(res.status, 401);
+  });
+});
+
+describe('schedule PDF', () => {
+  const panelistToken = jwt.sign({ id: 5, name: 'Andrea Bautista', role: 'panelist' }, 'test-secret');
+  const defense = {
+    id: 41, room_id: 3, room_name: 'CL-101', group_name: 'BSIT 4A - Group 1', project_title: 'Inventory',
+    defense_date: '2027-01-20', start_time: '13:00', end_time: '15:00', status: 'published',
+    panelists: [{ id: 5, name: 'Andrea Bautista' }]
+  };
+
+  test('GET /api/my-schedule.pdf -> 200 application/pdf', async () => {
+    mock.method(db, 'query', async () => rows([defense]));
+    const res = await realFetch(baseUrl + '/api/my-schedule.pdf', { headers: { Authorization: `Bearer ${panelistToken}` } });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /application\/pdf/);
+    assert.match(res.headers.get('content-disposition'), /defense-schedule\.pdf/);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+  });
+
+  test('GET /api/my-schedule.pdf without a token -> 401', async () => {
+    const res = await call('GET', '/api/my-schedule.pdf');
+    assert.equal(res.status, 401);
+  });
+
+  test('GET /api/panelists/:id/schedule.pdf as student -> 403', async () => {
+    const res = await call('GET', '/api/panelists/5/schedule.pdf', { token: studentToken });
+    assert.equal(res.status, 403);
+  });
+
+  test('GET /api/panelists/:id/schedule.pdf for an unknown panelist -> 404', async () => {
+    mock.method(db, 'query', async () => rows());
+    const res = await call('GET', '/api/panelists/999/schedule.pdf', { token: adminToken });
+    assert.equal(res.status, 404);
+  });
+
+  test('buildSchedulePdf handles an empty schedule and many rows (page break)', async () => {
+    const { buildSchedulePdf } = await import('../src/services/pdf.service.js');
+    const empty = await buildSchedulePdf('Nobody', []);
+    assert.equal(empty.subarray(0, 5).toString(), '%PDF-');
+    const many = await buildSchedulePdf('Busy', Array.from({ length: 30 }, (_, i) => ({ ...defense, id: i, room_id: i })));
+    const pages = (many.toString('latin1').match(/\/Type \/Page\b/g) || []).length;
+    assert.ok(pages >= 2, `expected a page break, got ${pages} page(s)`);
   });
 });
