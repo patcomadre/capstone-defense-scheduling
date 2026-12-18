@@ -301,7 +301,7 @@ describe('availability', () => {
   });
 });
 
-describe('email schedule (Gmail and Resend mocked)', () => {
+describe('email schedule (Brevo, Gmail and Resend mocked)', () => {
   const tokenFor = id => jwt.sign({ id, name: 'Mail Panelist', role: 'panelist' }, 'test-secret');
   const defense = {
     id: 41, room_id: 3, room_name: 'CL-101', group_name: 'BSIT 4A <Group 1>', project_title: 'Inventory',
@@ -314,13 +314,13 @@ describe('email schedule (Gmail and Resend mocked)', () => {
       return rows([defense]);
     });
   }
-  afterEach(() => { delete process.env.RESEND_API_KEY; delete process.env.GMAIL_USER; delete process.env.GMAIL_APP_PASSWORD; });
+  afterEach(() => { delete process.env.RESEND_API_KEY; delete process.env.GMAIL_USER; delete process.env.GMAIL_APP_PASSWORD; delete process.env.BREVO_API_KEY; delete process.env.BREVO_SENDER; });
 
   test('POST /api/my-schedule/email with no email service set up -> 503', async () => {
     mockDb();
     const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(501) });
     assert.equal(res.status, 503);
-    assert.match(res.body.error, /GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY/);
+    assert.match(res.body.error, /BREVO_API_KEY and BREVO_SENDER/);
   });
 
   test('POST /api/my-schedule/email -> 200, sends colour-coded HTML, the PDF and the .ics to the account email', async () => {
@@ -389,6 +389,41 @@ describe('email schedule (Gmail and Resend mocked)', () => {
     assert.equal(mail.to, 'andrea@example.test');
     assert.deepEqual(mail.attachments.map(a => a.filename), ['defense-schedule.pdf', 'defense-schedule.ics']);
     assert.match(mail.html, /border-left:6px solid #/);
+  });
+
+  test('with BREVO_API_KEY and BREVO_SENDER -> sends through the Brevo API first', async () => {
+    process.env.BREVO_API_KEY = 'xkeysib-test';
+    process.env.BREVO_SENDER = 'sender@example.test';
+    process.env.GMAIL_USER = 'sender@example.test';
+    process.env.GMAIL_APP_PASSWORD = 'abcd efgh ijkl mnop';
+    mockDb();
+    const smtp = mock.method(nodemailer, 'createTransport', () => { throw new Error('Gmail must not be used'); });
+    const fetchMock = mock.method(globalThis, 'fetch', async () =>
+      new Response(JSON.stringify({ messageId: '<brevo-1@example.test>' }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+    const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(507) });
+    assert.equal(res.status, 200);
+    assert.equal(smtp.mock.callCount(), 0);
+    const [url, init] = fetchMock.mock.calls[0].arguments;
+    assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(init.headers['api-key'], 'xkeysib-test');
+    const body = JSON.parse(init.body);
+    assert.deepEqual(body.sender, { name: 'Defense Scheduler', email: 'sender@example.test' });
+    assert.deepEqual(body.to, [{ email: 'andrea@example.test' }]);
+    assert.match(body.htmlContent, /border-left:6px solid #/);
+    const files = Object.fromEntries(body.attachment.map(a => [a.name, Buffer.from(a.content, 'base64').toString('latin1')]));
+    assert.ok(files['defense-schedule.pdf'].startsWith('%PDF-'));
+    assert.match(files['defense-schedule.ics'], /BEGIN:VCALENDAR/);
+  });
+
+  test('Brevo refuses (e.g. sender not verified) -> 502 with its reason', async () => {
+    process.env.BREVO_API_KEY = 'xkeysib-test';
+    process.env.BREVO_SENDER = 'sender@example.test';
+    mockDb();
+    mock.method(globalThis, 'fetch', async () =>
+      new Response(JSON.stringify({ code: 'unauthorized', message: 'Sender not valid' }), { status: 400, headers: { 'Content-Type': 'application/json' } }));
+    const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(508) });
+    assert.equal(res.status, 502);
+    assert.match(res.body.error, /Sender not valid/);
   });
 
   test('Gmail refuses the login -> 502 with a clear message', async () => {

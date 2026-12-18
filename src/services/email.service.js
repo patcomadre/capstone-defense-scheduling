@@ -5,11 +5,16 @@ import { roomColor } from '../../public/js/room-colors.js';
 
 // Sends a user's published defense schedule by email, with the schedule as a
 // PDF and the .ics calendar file attached.
-// - Gmail (GMAIL_USER + GMAIL_APP_PASSWORD, a Google App Password) can send to
-//   any address, about 500 emails a day.
+// Providers, in order of preference:
+// - Brevo (BREVO_API_KEY + BREVO_SENDER, a sender email verified in Brevo):
+//   HTTPS API, any recipient, 300 emails a day free. Works on Render's free
+//   plan, which blocks outgoing SMTP.
+// - Gmail (GMAIL_USER + GMAIL_APP_PASSWORD, a Google App Password): SMTP, so
+//   it needs a host that allows outgoing SMTP.
 // - Resend (RESEND_API_KEY, optional EMAIL_FROM): without a verified domain it
 //   only sends from onboarding@resend.dev to the Resend account owner.
 
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 const RESEND_URL = 'https://api.resend.com/emails';
 const DEFAULT_FROM = 'Defense Scheduler <onboarding@resend.dev>';
 
@@ -56,9 +61,9 @@ export function buildScheduleEmail(name, defenses) {
   return { html, text };
 }
 
-// Gmail is used when GMAIL_USER and GMAIL_APP_PASSWORD are set (it can send
-// to any address); otherwise Resend. Both get the same message.
+// Brevo, then Gmail, then Resend: whichever is set up first. All get the same message.
 export function emailProvider() {
+  if (process.env.BREVO_API_KEY && process.env.BREVO_SENDER) return 'brevo';
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return 'gmail';
   if (process.env.RESEND_API_KEY) return 'resend';
   return null;
@@ -103,6 +108,34 @@ async function sendWithGmail(message) {
   }
 }
 
+async function sendWithBrevo(message) {
+  let response;
+  try {
+    response = await fetch(BREVO_URL, {
+      method: 'POST',
+      headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        sender: { name: 'Defense Scheduler', email: process.env.BREVO_SENDER },
+        to: [{ email: message.to }],
+        subject: message.subject,
+        htmlContent: message.html,
+        textContent: message.text,
+        attachment: message.attachments.map(a => ({ name: a.filename, content: a.content.toString('base64') }))
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch {
+    throw new AppError(503, 'The email service could not be reached. Try again later.');
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    // Brevo explains the problem in `message`, e.g. an unverified sender.
+    throw new AppError(502, `The email could not be sent: ${data.message || `email service answered ${response.status}`}`);
+  }
+  return { id: data.messageId };
+}
+
 async function sendWithResend(message) {
   let response;
   try {
@@ -132,9 +165,10 @@ async function sendWithResend(message) {
 export async function sendScheduleEmail(details) {
   const provider = emailProvider();
   if (!provider) {
-    throw new AppError(503, 'Email is not set up on the server yet (set GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY).');
+    throw new AppError(503, 'Email is not set up on the server yet (set BREVO_API_KEY and BREVO_SENDER, GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY).');
   }
   const message = buildMessage(details);
-  const sent = provider === 'gmail' ? await sendWithGmail(message) : await sendWithResend(message);
+  const send = { brevo: sendWithBrevo, gmail: sendWithGmail, resend: sendWithResend }[provider];
+  const sent = await send(message);
   return { ...sent, provider };
 }
