@@ -11,6 +11,7 @@ process.env.JWT_SECRET = 'test-secret';
 const { default: app } = await import('../src/app.js');
 const { db } = await import('../src/config/db.js');
 const { clearHolidayCache } = await import('../src/services/holidays.service.js');
+const { default: nodemailer } = await import('nodemailer');
 
 // Keep the real fetch for calling our own server; tests mock globalThis.fetch.
 const realFetch = globalThis.fetch;
@@ -300,7 +301,7 @@ describe('availability', () => {
   });
 });
 
-describe('email schedule (Resend mocked)', () => {
+describe('email schedule (Gmail and Resend mocked)', () => {
   const tokenFor = id => jwt.sign({ id, name: 'Mail Panelist', role: 'panelist' }, 'test-secret');
   const defense = {
     id: 41, room_id: 3, room_name: 'CL-101', group_name: 'BSIT 4A <Group 1>', project_title: 'Inventory',
@@ -313,13 +314,13 @@ describe('email schedule (Resend mocked)', () => {
       return rows([defense]);
     });
   }
-  afterEach(() => { delete process.env.RESEND_API_KEY; });
+  afterEach(() => { delete process.env.RESEND_API_KEY; delete process.env.GMAIL_USER; delete process.env.GMAIL_APP_PASSWORD; });
 
-  test('POST /api/my-schedule/email without RESEND_API_KEY -> 503', async () => {
+  test('POST /api/my-schedule/email with no email service set up -> 503', async () => {
     mockDb();
     const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(501) });
     assert.equal(res.status, 503);
-    assert.match(res.body.error, /RESEND_API_KEY/);
+    assert.match(res.body.error, /GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY/);
   });
 
   test('POST /api/my-schedule/email -> 200, sends colour-coded HTML, the PDF and the .ics to the account email', async () => {
@@ -365,6 +366,41 @@ describe('email schedule (Resend mocked)', () => {
     const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(504) });
     assert.equal(res.status, 502);
     assert.match(res.body.error, /only send testing emails/);
+  });
+
+  test('with GMAIL_USER and GMAIL_APP_PASSWORD -> sends through Gmail SMTP, not Resend', async () => {
+    process.env.GMAIL_USER = 'sender@example.test';
+    process.env.GMAIL_APP_PASSWORD = 'abcd efgh ijkl mnop';
+    process.env.RESEND_API_KEY = 're_test_key';
+    mockDb();
+    const fetchMock = mock.method(globalThis, 'fetch', async () => { throw new Error('Resend must not be called'); });
+    let options;
+    let mail;
+    mock.method(nodemailer, 'createTransport', opts => {
+      options = opts;
+      return { sendMail: async m => { mail = m; return { messageId: '<gmail-1@example.test>' }; } };
+    });
+    const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(505) });
+    assert.equal(res.status, 200);
+    assert.equal(fetchMock.mock.callCount(), 0);
+    assert.equal(options.host, 'smtp.gmail.com');
+    assert.equal(options.auth.pass, 'abcdefghijklmnop');           // spaces from Google are removed
+    assert.equal(mail.from, 'Defense Scheduler <sender@example.test>');
+    assert.equal(mail.to, 'andrea@example.test');
+    assert.deepEqual(mail.attachments.map(a => a.filename), ['defense-schedule.pdf', 'defense-schedule.ics']);
+    assert.match(mail.html, /border-left:6px solid #/);
+  });
+
+  test('Gmail refuses the login -> 502 with a clear message', async () => {
+    process.env.GMAIL_USER = 'sender@example.test';
+    process.env.GMAIL_APP_PASSWORD = 'wrong';
+    mockDb();
+    mock.method(nodemailer, 'createTransport', () => ({
+      sendMail: async () => { throw Object.assign(new Error('Invalid login'), { code: 'EAUTH' }); }
+    }));
+    const res = await call('POST', '/api/my-schedule/email', { token: tokenFor(506) });
+    assert.equal(res.status, 502);
+    assert.match(res.body.error, /Gmail refused the login/);
   });
 
   test('POST /api/my-schedule/email without a token -> 401', async () => {

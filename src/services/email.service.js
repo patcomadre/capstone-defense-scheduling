@@ -1,12 +1,14 @@
+import nodemailer from 'nodemailer';
 import { AppError } from '../utils/errors.js';
 import { fmtDay, fmtTime } from '../utils/format.js';
 import { roomColor } from '../../public/js/room-colors.js';
 
-// Sends a user's published defense schedule by email through Resend
-// (https://resend.com), with the schedule as a PDF and the .ics calendar file attached.
-// Needs RESEND_API_KEY. EMAIL_FROM is optional: without a verified domain,
-// Resend only allows onboarding@resend.dev as sender, and only to the email
-// address of the Resend account owner.
+// Sends a user's published defense schedule by email, with the schedule as a
+// PDF and the .ics calendar file attached.
+// - Gmail (GMAIL_USER + GMAIL_APP_PASSWORD, a Google App Password) can send to
+//   any address, about 500 emails a day.
+// - Resend (RESEND_API_KEY, optional EMAIL_FROM): without a verified domain it
+//   only sends from onboarding@resend.dev to the Resend account owner.
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const DEFAULT_FROM = 'Defense Scheduler <onboarding@resend.dev>';
@@ -54,26 +56,64 @@ export function buildScheduleEmail(name, defenses) {
   return { html, text };
 }
 
-export async function sendScheduleEmail({ to, name, defenses, ics, pdf }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new AppError(503, 'Email is not set up on the server yet (missing RESEND_API_KEY).');
+// Gmail is used when GMAIL_USER and GMAIL_APP_PASSWORD are set (it can send
+// to any address); otherwise Resend. Both get the same message.
+export function emailProvider() {
+  if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return 'gmail';
+  if (process.env.RESEND_API_KEY) return 'resend';
+  return null;
+}
 
+function buildMessage({ to, name, defenses, ics, pdf }) {
   const { html, text } = buildScheduleEmail(name, defenses);
+  return {
+    to,
+    subject: `Your capstone defense schedule (${defenses.length} defense${defenses.length === 1 ? '' : 's'})`,
+    html,
+    text,
+    attachments: [
+      ...(pdf ? [{ filename: 'defense-schedule.pdf', content: Buffer.from(pdf), contentType: 'application/pdf' }] : []),
+      { filename: 'defense-schedule.ics', content: Buffer.from(ics), contentType: 'text/calendar' }
+    ]
+  };
+}
+
+async function sendWithGmail(message) {
+  const user = process.env.GMAIL_USER;
+  const transport = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: { user, pass: String(process.env.GMAIL_APP_PASSWORD).replace(/\s+/g, '') },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000
+  });
+  try {
+    const info = await transport.sendMail({ ...message, from: `Defense Scheduler <${user}>` });
+    return { id: info.messageId };
+  } catch (error) {
+    if (error.code === 'EAUTH') {
+      throw new AppError(502, 'The email could not be sent: Gmail refused the login. Check GMAIL_USER and GMAIL_APP_PASSWORD.');
+    }
+    if (['ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'EDNS'].includes(error.code)) {
+      throw new AppError(503, 'The email service could not be reached. Try again later.');
+    }
+    throw new AppError(502, `The email could not be sent: ${error.message}`);
+  }
+}
+
+async function sendWithResend(message) {
   let response;
   try {
     response = await fetch(RESEND_URL, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        ...message,
         from: process.env.EMAIL_FROM || DEFAULT_FROM,
-        to: [to],
-        subject: `Your capstone defense schedule (${defenses.length} defense${defenses.length === 1 ? '' : 's'})`,
-        html,
-        text,
-        attachments: [
-          ...(pdf ? [{ filename: 'defense-schedule.pdf', content: Buffer.from(pdf).toString('base64') }] : []),
-          { filename: 'defense-schedule.ics', content: Buffer.from(ics).toString('base64') }
-        ]
+        to: [message.to],
+        attachments: message.attachments.map(a => ({ filename: a.filename, content: a.content.toString('base64') }))
       }),
       signal: AbortSignal.timeout(10000)
     });
@@ -87,4 +127,14 @@ export async function sendScheduleEmail({ to, name, defenses, ics, pdf }) {
     throw new AppError(502, `The email could not be sent: ${data.message || `email service answered ${response.status}`}`);
   }
   return { id: data.id };
+}
+
+export async function sendScheduleEmail(details) {
+  const provider = emailProvider();
+  if (!provider) {
+    throw new AppError(503, 'Email is not set up on the server yet (set GMAIL_USER and GMAIL_APP_PASSWORD, or RESEND_API_KEY).');
+  }
+  const message = buildMessage(details);
+  const sent = provider === 'gmail' ? await sendWithGmail(message) : await sendWithResend(message);
+  return { ...sent, provider };
 }
