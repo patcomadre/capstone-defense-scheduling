@@ -38,7 +38,7 @@ ELEC3 Case Study CS-05 · BSIT IV · Pangasinan State University · SY 2026-2027
 | Schedule publishing (draft → published) | Publish button · `PATCH /api/defenses/:id/publish` |
 | Printable schedule per panelist + .ics calendar | Printable schedule page · `GET /api/my-schedule.ics` |
 | Colour coding by room (one colour per room, like Google Calendar) on the dashboard list, Defense Schedules table, printable schedule and email; status stays a separate badge | `public/js/room-colors.js` |
-| Email my schedule (PDF and .ics attached) to the address on the account | Send to my email button · `POST /api/my-schedule/email` (Resend) |
+| Email my schedule (PDF and .ics attached) to the address on the account | Send to my email button · `POST /api/my-schedule/email` (Gmail SMTP, or Resend) |
 | Printable schedule as a colour-coded PDF (A4 landscape, made on the server with PDFKit) | Download PDF button · `GET /api/my-schedule.pdf` · `GET /api/panelists/:id/schedule.pdf` |
 | Philippine holidays from Nager.Date | Dashboard · `GET /api/holidays` |
 | Sign-up for panelists and students | Login page → Create an account |
@@ -59,7 +59,7 @@ Phone layout: ![Phone dashboard](public/compare/after-dashboard-phone.jpg)
 | Framework | Express 4 |
 | Database | PostgreSQL 14+ via `pg` |
 | Frontend | HTML, vanilla JS, Tailwind CSS (CDN) and `public/css/style.css` |
-| npm packages | express, pg, bcryptjs, jsonwebtoken, express-validator, helmet, cors, dotenv, pdfkit (schedule PDF) |
+| npm packages | express, pg, bcryptjs, jsonwebtoken, express-validator, helmet, cors, dotenv, pdfkit (schedule PDF), nodemailer (Gmail) |
 | Testing | Node.js built-in test runner (`node:test`, `node:assert`) |
 | Hosting | Render (planned) |
 
@@ -148,13 +148,14 @@ Status codes: 200 OK, 201 created, 400 validation, 401 not signed in, 403 wrong 
 | API | Link | Used for | Key needed |
 |---|---|---|---|
 | Nager.Date Public Holidays v3 | https://date.nager.at | Blocks defenses on PH public holidays; dashboard list | No |
-| Resend email API | https://resend.com | Sends a user their schedule by email | Yes, `RESEND_API_KEY` |
+| Gmail SMTP (Nodemailer) | https://support.google.com/accounts/answer/185833 | Sends a user their schedule by email (used when set) | Yes, a Google App Password |
+| Resend email API | https://resend.com | Fallback email sender | Yes, `RESEND_API_KEY` |
 
 - Called only from the server (`src/services/holidays.service.js`) with a 5-second timeout.
 - Cached per year for 24 hours.
 - If the API fails, the dashboard shows a notice and `/api/holidays` returns 503. Scheduling still works, and the response carries a `warning`.
 - Nager.Date has announced that its v3 endpoints end on 31 January 2027. Check the current version before then; the base URL can be changed with `HOLIDAY_API_URL`.
-- Resend is called only from the server (`src/services/email.service.js`) with a 10-second timeout. Without `RESEND_API_KEY` the endpoint answers 503 with a clear message. Without a verified domain, Resend only sends from `onboarding@resend.dev` to the email of the Resend account owner; verify a domain and set `EMAIL_FROM` to email every user.
+- Email is sent only from the server (`src/services/email.service.js`). With `GMAIL_USER` and `GMAIL_APP_PASSWORD` it uses Gmail SMTP (any recipient, about 500 emails a day); otherwise Resend, with a 10-second timeout. With neither, the endpoint answers 503 with a clear message. Without a verified domain, Resend only sends from `onboarding@resend.dev` to the email of the Resend account owner; verify a domain and set `EMAIL_FROM` to email every user.
 
 **Payments:** none. The system does not collect money.
 
@@ -169,7 +170,7 @@ npm run db:setup            # create the tables
 npm run seed                # load the sample data
 npm run dev                 # http://localhost:3000, restarts when you save
 npm start                   # installs dependencies, then starts (used on Render)
-npm test                    # 64 tests
+npm test                    # 66 tests
 ```
 
 ## 10. Environment variables
@@ -184,7 +185,9 @@ npm test                    # 64 tests
 | `JWT_EXPIRES_IN` | `1d` | Token lifetime |
 | `PANEL_SIZE` | `3` | Panelists per defense |
 | `HOLIDAY_API_URL` | `https://date.nager.at/api/v3/PublicHolidays` | Holiday API base URL |
-| `RESEND_API_KEY` | `re_...` (secret) | Resend key for emailing schedules (optional) |
+| `GMAIL_USER` | `defenseflow.sched@gmail.com` | Gmail account that sends schedules (optional) |
+| `GMAIL_APP_PASSWORD` | 16-letter Google App Password (secret) | Needs 2-Step Verification on that account (optional) |
+| `RESEND_API_KEY` | `re_...` (secret) | Resend key, used when Gmail is not set (optional) |
 | `EMAIL_FROM` | `Defense Scheduler <schedule@your-domain.com>` | Sender; defaults to `onboarding@resend.dev` (optional) |
 
 ## 11. Database setup and sample data
@@ -223,20 +226,20 @@ Every seeded user of a role uses that role's password. The seed prints the list 
 
 ## 12. Testing
 
-Run `npm test` (Node.js built-in test runner). The latest output is saved in [docs/test-results.txt](docs/test-results.txt) and currently shows 64 passing, 0 failing.
+Run `npm test` (Node.js built-in test runner). The latest output is saved in [docs/test-results.txt](docs/test-results.txt) and currently shows 66 passing, 0 failing.
 
 | File | Covers |
 |---|---|
 | `test/conflicts.test.js` | Business logic: time parsing, overlaps, conflict finder, availability coverage, panel selection. Each has a positive, a negative and a boundary case |
 | `test/holidays.test.js` | External API with `mock.method(globalThis, 'fetch')`: resolved Promise, cache, rejected Promise (500 and network error), invalid year |
 | `test/ics.test.js` | Calendar file builder |
-| `test/api.test.js` | Starts the app on a random port and calls it with fetch: 200/201, 400 validation, 401, 403, 404, 409 room conflict, 409 holiday, 409 not enough panelists, 503 API down, and the availability rules (403 for students, 409 overlap, a panelist can only add their own window), emailing the schedule (Resend mocked: 200, 401, 429, 502, 503), and the PDF (200, 401, 403, 404, page break). The database is mocked, so no PostgreSQL is needed |
+| `test/api.test.js` | Starts the app on a random port and calls it with fetch: 200/201, 400 validation, 401, 403, 404, 409 room conflict, 409 holiday, 409 not enough panelists, 503 API down, and the availability rules (403 for students, 409 overlap, a panelist can only add their own window), emailing the schedule (Gmail and Resend mocked: 200, 401, 429, 502, 503), and the PDF (200, 401, 403, 404, page break). The database is mocked, so no PostgreSQL is needed |
 
 Comparison with the AI slop version: `npm run test:slop` (slop passes 3/9, engineered passes 9/9).
 
-Screenshot of the full run: 64 tests in 14 suites, all passing. The `--test-reporter=spec` flag only prints one line per test instead of TAP; it runs the same `node --test`.
+Screenshot of the full run: 66 tests in 14 suites, all passing. The `--test-reporter=spec` flag only prints one line per test instead of TAP; it runs the same `node --test`.
 
-![npm test: 64 tests, 64 pass, 0 fail](docs/screenshots/npm-test.png)
+![npm test: 66 tests, 66 pass, 0 fail](docs/screenshots/npm-test.png)
 
 ## 13. Deployment
 
@@ -284,7 +287,7 @@ Tests on both versions (`npm run test:slop`): **AI slop 3/9 pass, engineered 9/9
 | Accessibility | Low-contrast text, emoji-only icons | Labels on every field, `role="alert"` messages, focus outlines |
 | Responsiveness | Fixed 1200 px width breaks on phones | Sidebar collapses on phones; tables scroll |
 | Performance | Fine only because nothing is saved | Holiday cache, indexed queries, non-blocking logging |
-| Tests | None (3/9 in the comparison run) | 64 `node:test` tests |
+| Tests | None (3/9 in the comparison run) | 66 `node:test` tests |
 | Documentation | None | This README + architecture page |
 
 ## 15. AI usage disclosure
